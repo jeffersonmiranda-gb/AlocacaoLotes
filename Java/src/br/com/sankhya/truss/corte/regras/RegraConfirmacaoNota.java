@@ -1,5 +1,8 @@
 package br.com.sankhya.truss.corte.regras;
 
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+
 import br.com.sankhya.extensions.regrasnegocio.ContextoRegra;
 import br.com.sankhya.extensions.regrasnegocio.RegraNegocioJava;
 import br.com.sankhya.jape.dao.JdbcWrapper;
@@ -10,9 +13,6 @@ import br.com.sankhya.jape.wrapper.JapeWrapper;
 import br.com.sankhya.modelcore.util.DynamicEntityNames;
 import br.com.sankhya.truss.corte.helper.CorteHelper;
 
-import java.math.BigDecimal;
-import java.sql.ResultSet;
-
 public class RegraConfirmacaoNota implements RegraNegocioJava {
 
     @Override
@@ -21,76 +21,62 @@ public class RegraConfirmacaoNota implements RegraNegocioJava {
         BigDecimal nunota = ctx.getNunota();
         JapeWrapper parDAO = JapeFactory.dao(DynamicEntityNames.PARCEIRO);
         JapeWrapper cabDAO = JapeFactory.dao(DynamicEntityNames.CABECALHO_NOTA);
-        JapeWrapper prefDAO = JapeFactory.dao(DynamicEntityNames.PARAMETRO_SISTEMA);
-        DynamicVO cabVO = cabDAO.findByPK(nunota);
-
+        JapeWrapper topDAO = JapeFactory.dao(DynamicEntityNames.TIPO_OPERACAO);
 
         try {
 
+            DynamicVO cabVO = cabDAO.findByPK(nunota);
+            DynamicVO topVO = topDAO.findByPK(cabVO.asBigDecimal("CODTIPOPER"), cabVO.asTimestamp("DHTIPOPER"));
             DynamicVO parVO = parDAO.findByPK(cabVO.asBigDecimal("CODPARC"));
+
             BigDecimal codparc = parVO.asBigDecimal("CODPARC");
-            String separaTerceiros = parVO.asString("AD_LOCALSEPARACAO");
-            separaTerceiros = separaTerceiros == null ? "1" : separaTerceiros;
-            String tipmov = cabVO.asString("TIPMOV");
+            BigDecimal separaTerceiros = topVO.asBigDecimal("AD_LOCALSEPARACAO");
+            separaTerceiros = separaTerceiros == null ? BigDecimal.ONE : separaTerceiros;
+            boolean temAprovacao = temAprovacao(nunota);
+            boolean exigeLote = CorteHelper.parcExigeLote(codparc).equals("S");
+            boolean temControleNaoPreenchido = temControleNaoPreenchido(nunota);
 
-            if ("2".equals(separaTerceiros) || ("J".equals(tipmov) && codparc.equals(BigDecimal.valueOf(6)))) {
-                boolean exigeLote = CorteHelper.parcExigeLote(codparc).equals("S");
-                boolean temControlePreenchido = temControlePreenchido(nunota);
-                boolean temControleNaoPreenchido = temControleNaoPreenchido(nunota);
+            if (exigeLote && temControleNaoPreenchido) {
+                throw new Exception("O país do parceiro exige lote específico. Faça o preenchimento do lote dos produtos acabados.");
+            }
 
-                if(exigeLote && temControleNaoPreenchido) {
-                    throw new Exception("O país do parceiro exige lote específico. Faça o preenchimento do lote dos produtos acabados.");
-                }
-
-
-
-                    CorteHelper.indicaLotes(nunota);
-
-                    if(cabVO.asString("STATUSNOTA").equals("L")) {
-                        cabDAO.prepareToUpdateByPK(nunota)
-                                .set("AD_STATUSPED", "28")
-                                .update();
-                    }
-
+            if (temAprovacao) {
+                gravaStatusPed(nunota, "18");
+            } else {
+                CorteHelper.indicaLotes(nunota, BigDecimal.ZERO);
+                gravaStatusPed(nunota, "20");
 
             }
 
             ctx.setSucesso(true);
 
-        } catch(Exception e){
+        } catch (Exception e) {
             e.printStackTrace();
             ctx.setSucesso(false);
-            ctx.setMensagem("Erro na regra de negócio\n" + e.getMessage());
+            ctx.setMensagem("Erro na regra de negócio: " + e.getMessage());
             ctx.setCodUsuLib(0);
-            throw new Exception("Erro na regra de negócio\n" + e.getMessage());
+            throw new Exception("Erro na regra de negócio: " + e.getMessage());
         }
 
     }
 
-    private static boolean temControlePreenchido(BigDecimal nunota) throws Exception {
-        JdbcWrapper jdbc = JapeFactory.getEntityFacade().getJdbcWrapper();
-        NativeSql query = new NativeSql(jdbc);
+    private static boolean temAprovacao(BigDecimal nunota) throws Exception {
+        JapeWrapper libDAO = JapeFactory.dao(DynamicEntityNames.LIBERACAO_LIMITE);
+        DynamicVO libVO = libDAO.findOne("NUCHAVE = ? AND DHLIB IS NULL", nunota);
 
-        query.setNamedParameter("P_NUNOTA", nunota);
-        ResultSet r = query.executeQuery("SELECT COUNT(1) AS QTD " +
-                " FROM TGFITE ITE " +
-                " JOIN TGFPRO PRO ON PRO.CODPROD = ITE.CODPROD " +
-                " WHERE ITE.NUNOTA = :P_NUNOTA " +
-                " AND ITE.CONTROLE <> ' ' " +
-                " AND PRO.CODGRUPOPROD LIKE '52%' ");
-
-        BigDecimal qtd = BigDecimal.ZERO;
-        while(r.next()) {
-            qtd = r.getBigDecimal("QTD");
-        }
-
-
-        if (qtd.compareTo(BigDecimal.ZERO) > 0) {
-            return true;
-        } else {
+        if (libVO == null) {
             return false;
         }
 
+        return true;
+    }
+
+    private static void gravaStatusPed(BigDecimal nunota, String statusped) throws Exception {
+        JapeWrapper cabDAO = JapeFactory.dao(DynamicEntityNames.CABECALHO_NOTA);
+
+        cabDAO.prepareToUpdateByPK(nunota)
+                .set("AD_STATUSPED", statusped)
+                .update();
     }
 
     private static boolean temControleNaoPreenchido(BigDecimal nunota) throws Exception {
@@ -106,20 +92,16 @@ public class RegraConfirmacaoNota implements RegraNegocioJava {
                 " AND PRO.CODGRUPOPROD LIKE '52%' ");
 
         BigDecimal qtd = BigDecimal.ZERO;
-        while(r.next()) {
+        while (r.next()) {
             qtd = r.getBigDecimal("QTD");
         }
 
-
         if (qtd.compareTo(BigDecimal.ZERO) > 0) {
-            return true;
-        } else {
             return false;
+        } else {
+            return true;
         }
 
     }
 
 }
-
-
-

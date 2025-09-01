@@ -1,5 +1,14 @@
 package br.com.sankhya.truss.corte.actions;
 
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+
+import com.sankhya.util.TimeUtils;
+
 import br.com.sankhya.jape.EntityFacade;
 import br.com.sankhya.jape.bmp.PersistentLocalEntity;
 import br.com.sankhya.jape.dao.JdbcWrapper;
@@ -16,14 +25,6 @@ import br.com.sankhya.modelcore.util.DynamicEntityNames;
 import br.com.sankhya.modelcore.util.EntityFacadeFactory;
 import br.com.sankhya.truss.corte.helper.CorteHelper;
 import br.com.sankhya.ws.ServiceContext;
-import com.sankhya.util.TimeUtils;
-
-import java.math.BigDecimal;
-import java.sql.ResultSet;
-import java.sql.Timestamp;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
 
 public class CorteExpedicaoOperadorQuebraLote {
     private static BigDecimal shelflife = null;
@@ -43,6 +44,8 @@ public class CorteExpedicaoOperadorQuebraLote {
 
             DynamicVO cabVO = cabDAO.findByPK(nunota);
             DynamicVO parVO = parDAO.findByPK(cabVO.asBigDecimal("CODPARC"));
+
+            
 
             if (!cabVO.asString("AD_STATUSPED").equals("4")) {
                 throw new Exception("O Pedido deve estar com status Pedido Aprovado.");
@@ -64,9 +67,8 @@ public class CorteExpedicaoOperadorQuebraLote {
             this.shelflife = shelflife;
 
             NativeSql s = new NativeSql(jdbc);
-            s.setNamedParameter("P_NUNOTA", nunota);
-            ResultSet result = s.executeQuery("SELECT CODPROD, FLOOR(SUM(ESTOQUE) / AD_QTDMINVENDA) * AD_QTDMINVENDA AS QTDPEDIDO, SEQUENCIA, QTDNEG, AD_QTDMINVENDA FROM AD_VW_QUEBRALOTE WHERE NUNOTA = :P_NUNOTA GROUP BY CODPROD, SEQUENCIA, QTDNEG, AD_QTDMINVENDA");
-
+      s.setNamedParameter("P_NUNOTA", nunota);
+      ResultSet result = s.executeQuery(" SELECT ITE.CODPROD, NVL(LEAST(FLOOR(SUM(EST.ESTOQUE) / PRO.AD_QTDMINVENDA) * PRO.AD_QTDMINVENDA,ITE.QTDNEG),0) AS QTDPEDIDO, ITE.SEQUENCIA, ITE.QTDNEG, PRO.AD_QTDMINVENDA  FROM AD_VW_ESTOQUEPORPARCEIRO EST  RIGHT JOIN TGFPRO PRO ON PRO.CODPROD = EST.CODPROD  RIGHT JOIN TGFITE ITE ON ITE.CODPROD = EST.CODPROD AND ITE.CODEMP = EST.CODEMP AND ITE.CODLOCALORIG = EST.CODLOCAL  WHERE ITE.NUNOTA = :P_NUNOTA  AND EST.AD_ATIVOLOTE = 'S' GROUP BY ITE.CODPROD, PRO.AD_QTDMINVENDA, ITE.SEQUENCIA, ITE.QTDNEG ");
 
 
             while (result.next()) {
@@ -76,6 +78,8 @@ public class CorteExpedicaoOperadorQuebraLote {
                 BigDecimal qtdneg = result.getBigDecimal("QTDNEG");
                 BigDecimal qtdMinVenda = result.getBigDecimal("AD_QTDMINVENDA");
                 DynamicVO iteVO = iteDAO.findByPK(nunota, sequencia);
+                
+                
 
                 if(qtdpedido.compareTo(BigDecimal.ZERO) <= 0) {
                     countDel++;
@@ -110,6 +114,7 @@ public class CorteExpedicaoOperadorQuebraLote {
 
             }
 
+            
             // Atualiza a TOP de Corte
             BigDecimal topCorte = CorteHelper.buscaTopCorte(cabVO, jdbc);
             Timestamp dhTopCorte = null;
@@ -164,12 +169,17 @@ public class CorteExpedicaoOperadorQuebraLote {
     private void limpaVazios(BigDecimal nunota) throws Exception {
         JapeWrapper iteDAO = JapeFactory.dao(DynamicEntityNames.ITEM_NOTA);
         Collection<DynamicVO> itesVO = iteDAO.find("NUNOTA = ? AND CONTROLE = ' '", nunota);
+        JapeWrapper proDAO = JapeFactory.dao(DynamicEntityNames.PRODUTO);
 
         for(DynamicVO iteVO : itesVO) {
-            iteDAO.prepareToUpdateByPK(nunota, iteVO.asBigDecimal("SEQUENCIA"))
-                    .set("AD_CLASSCORT", "RT")
-                    .update();
-            iteDAO.delete(new Object[]{nunota, iteVO.asBigDecimal("SEQUENCIA")});
+            DynamicVO proVO = proDAO.findByPK(iteVO.asBigDecimal("CODPROD"));
+            if("L".equals(proVO.asString("TIPCONTEST"))){
+                String motcorte = iteVO.asBigDecimal("AD_CODPARCEST") == null ? "RT" : "RP";
+                iteDAO.prepareToUpdateByPK(nunota, iteVO.asBigDecimal("SEQUENCIA"))
+                        .set("AD_CLASSCORT", motcorte)
+                        .update();
+                iteDAO.delete(new Object[]{nunota, iteVO.asBigDecimal("SEQUENCIA")});
+            }
         }
 
         itesVO = iteDAO.find("NUNOTA = ?", nunota);
@@ -189,58 +199,58 @@ public class CorteExpedicaoOperadorQuebraLote {
         EntityFacade dwfEntityFacade = EntityFacadeFactory.getDWFFacade();
         JdbcWrapper jdbc = dwfEntityFacade.getJdbcWrapper();
         DynamicVO cabVO = cabDAO.findByPK(nunota);
-
         try {
-
-            cabVO.setProperty("AD_DESCONSCORTE", "S");
-            dwfEntityFacade.saveEntity(DynamicEntityNames.CABECALHO_NOTA, (EntityVO) cabVO);
-
             NativeSql q = new NativeSql(jdbc);
             q.setNamedParameter("P_NUNOTA", nunota);
-            ResultSet r = q.executeQuery("SELECT ROW_NUMBER() OVER (PARTITION BY SEQUENCIA ORDER BY SEQUENCIA, QTD_ACUMULADA) AS LINHA , " +
-                    " t.* FROM AD_VW_QUEBRALOTE t WHERE ESTOQUE > 0  " +
-                    " AND t.qtd_acumulada <= ( " +
-                    "      SELECT nvl(min(q.qtd_acumulada), t.qtdneg) " +
-                    "      FROM ad_vw_quebralote q " +
-                    "      WHERE q.nunota = t.nunota " +
-                    " and q.codprod = t.codprod " +
-                    "        AND q.qtd_acumulada >= q.qtdneg " +
-                    "  ) AND NUNOTA = :P_NUNOTA " +
-                    " and t.qtd_acumulada > 0 " +
-                    " and t.estoque > 0 " +
-                    " ORDER BY SEQUENCIA, QTD_ACUMULADA ");
+            ResultSet r = q.executeQuery("WITH DadosComLinha AS ( "
+            		  +" SELECT "
+            		    +"t.* "
+            		  +"FROM "
+            		    +"AD_VW_QUEBRALOTE t "
+            	+"  WHERE "
+            	+"	    NUNOTA = :P_NUNOTA AND T.AD_ATIVOLOTE = 'S' "
+            	+"	    AND CODPARC > 0 "
+            	+"	    AND ESTOQUE > 0 "
+            	+"	    AND t.qtd_acumulada > 0 "
+            	+"	) "
+            	+"	SELECT "
+                +"       ROW_NUMBER() OVER (PARTITION BY SEQUENCIA ORDER BY SEQUENCIA, QTD_ACUMULADA) AS LINHA, "
+            	+"	  da.* "
+            	+"	FROM "
+            	+"	  DadosComLinha DA "
+            	+"	WHERE "
+            	+"	   da.estoquemultiplo > 0 ");
             BigDecimal qtdFaltante = BigDecimal.ZERO;
             BigDecimal quantidade = BigDecimal.ZERO;
             int count = 0;
             BigDecimal codprodold = BigDecimal.ZERO;
+            BigDecimal sequenciaold = BigDecimal.ZERO;
+            DynamicVO iteVO = null;
             while(r.next()) {
                 BigDecimal linha = r.getBigDecimal("LINHA");
                 String controle = r.getString("CONTROLE");
                 BigDecimal qtdMultiplo = r.getBigDecimal("ESTOQUEMULTIPLO");
-                BigDecimal qtdRestante = r.getBigDecimal("ESTOQUERESTANTE");
                 BigDecimal qtdNeg = r.getBigDecimal("QTDNEG");
                 BigDecimal codparcest = r.getBigDecimal("CODPARC");
+                BigDecimal sequencia = r.getBigDecimal("SEQUENCIA");
                 BigDecimal codprod = r.getBigDecimal("CODPROD");
-                DynamicVO iteVO = iteDAO.findByPK(nunota, r.getBigDecimal("SEQUENCIA"));
+                iteVO = iteDAO.findByPK(nunota, sequencia);
                 Boolean alterou = false;
                 if(!codprod.equals(codprodold)) {
-                    qtdFaltante = qtdNeg;
 
+                    if(qtdFaltante.compareTo(BigDecimal.ZERO) > 0) {
+                        DynamicVO iteVOOld = iteDAO.findByPK(nunota, sequenciaold);
+                        insereItem(iteVOOld, qtdFaltante, " ", BigDecimal.ZERO);
+                    }
+                    qtdFaltante = qtdNeg;
                 }
                 codprodold = codprod;
-
-                // Para quantidade de estoque múltiplo maior que zero
+                sequenciaold = sequencia;
                 if(qtdMultiplo.compareTo(BigDecimal.ZERO) > 0) {
-                    if (qtdFaltante.compareTo(qtdMultiplo) >= 0) {
-                        qtdFaltante = qtdFaltante.subtract(qtdMultiplo);
-                        quantidade = qtdMultiplo;
-                    } else {
-                        quantidade = qtdFaltante;
-                        qtdFaltante = BigDecimal.ZERO;
-
-                    }
-
-                        if (quantidade.compareTo(BigDecimal.ZERO) > 0) {
+                	if(qtdMultiplo.compareTo(qtdFaltante) <= 0) {
+                		quantidade = qtdMultiplo;
+                		qtdFaltante = qtdFaltante.subtract(qtdMultiplo);
+                		if (quantidade.compareTo(BigDecimal.ZERO) > 0) {
                             if (linha.equals(BigDecimal.ONE)) {
                                 alteraItem(iteVO, quantidade, controle, codparcest);
                                 alterou = true;
@@ -248,89 +258,40 @@ public class CorteExpedicaoOperadorQuebraLote {
                                 insereItem(iteVO, quantidade, controle, codparcest);
                             }
                         }
-
-
-                    if(qtdFaltante.compareTo(BigDecimal.ZERO) > 0) {
-
-                        if(qtdFaltante.compareTo(qtdRestante) >= 0) {
-                            qtdFaltante = qtdFaltante.subtract(qtdRestante);
-                            quantidade = qtdRestante;
-
-                            if(quantidade.compareTo(BigDecimal.ZERO) > 0) {
-                                if (linha.equals(BigDecimal.ONE) && !alterou) {
-                                    alteraItem(iteVO, quantidade, controle, codparcest);
-                                    alterou = true;
-                                } else {
-                                    insereItem(iteVO, quantidade, controle, codparcest);
-
-                                }
+                	} else {
+                		BigDecimal seqCriado = BigDecimal.ZERO;
+                		
+                		quantidade = qtdFaltante;
+                        qtdFaltante = BigDecimal.ZERO;
+                        if(quantidade.compareTo(BigDecimal.ZERO) > 0) {
+                			if (linha.equals(BigDecimal.ONE)) {
+                                alteraItem(iteVO, quantidade, controle, codparcest);
+                                alterou = true;
+                            } else {
+                            	seqCriado = insereItem(iteVO, quantidade, controle, codparcest);
+                                
                             }
-                        } else {
-                            quantidade = qtdFaltante;
-                            qtdFaltante = BigDecimal.ZERO;
-
-
-                            if(quantidade.compareTo(BigDecimal.ZERO) > 0) {
-                                if (linha.equals(BigDecimal.ONE) && !alterou) {
-                                    alteraItem(iteVO, quantidade, controle, codparcest);
-                                    alterou = true;
-                                } else {
-                                    insereItem(iteVO, quantidade, controle, codparcest);
-                                }
-                            }
-                        }
-
-                    }
-
-                }
-                // Se a quantidade de múltiplo for igual a zero, insere a quantidade restante
-                else {
-                    if(qtdFaltante.compareTo(BigDecimal.ZERO) > 0) {
-                        if (qtdFaltante.compareTo(qtdRestante) >= 0) {
-                            qtdFaltante = qtdFaltante.subtract(qtdRestante);
-                            quantidade = qtdRestante;
-                            if (quantidade.compareTo(BigDecimal.ZERO) > 0) {
-                                if (linha.equals(BigDecimal.ONE) && !alterou) {
-                                    alteraItem(iteVO, quantidade, controle, codparcest);
-                                    alterou = true;
-                                } else {
-                                    insereItem(iteVO, quantidade, controle, codparcest);
-                                }
-                            }
-                        } else {
-                            quantidade = qtdFaltante;
-                            qtdFaltante = BigDecimal.ZERO;
-
-                            if (quantidade.compareTo(BigDecimal.ZERO) > 0) {
-                                if (linha.equals(BigDecimal.ONE) && !alterou) {
-                                    alteraItem(iteVO, quantidade, controle, codparcest);
-                                    alterou = true;
-                                } else {
-                                    insereItem(iteVO, quantidade, controle, codparcest);
-                                }
-                            }
-
-                        }
-                    }
+                			
+                		}
+                		
+                	}
                 }
             }
 
+            if(qtdFaltante.compareTo(BigDecimal.ZERO) > 0) {
+                insereItem(iteVO, qtdFaltante, " ", BigDecimal.ZERO);
+            }
             cabVO.setProperty("AD_DESCONSCORTE", "N");
             dwfEntityFacade.saveEntity(DynamicEntityNames.CABECALHO_NOTA, (EntityVO) cabVO);
-
-
             limpaVazios(nunota);
             recalculaNota(nunota);
-        } catch(Exception e){
+         } catch(Exception e){
             e.printStackTrace();
             throw new Exception("Erro ao indicar Lotes: " + e.getMessage());
         } finally {
             jdbc.closeSession();
         }
-
     }
-
-
 
     private static void alteraItem(DynamicVO iteVO, BigDecimal quantidade, String controle, BigDecimal codparcest) throws Exception {
         EntityFacade dwfEntityFacade = EntityFacadeFactory.getDWFFacade();
@@ -349,32 +310,30 @@ public class CorteExpedicaoOperadorQuebraLote {
         }
     }
 
-    private static void insereItem (DynamicVO iteVO, BigDecimal quantidade, String controle, BigDecimal codparcEst) throws Exception {
-
-        JapeWrapper iteDAO = JapeFactory.dao(DynamicEntityNames.ITEM_NOTA);
-        try {
-
-            iteDAO.create()
-                    .set("NUNOTA", iteVO.asBigDecimal("NUNOTA"))
-                    .set("CODPROD", iteVO.asBigDecimal("CODPROD"))
-                    .set("QTDNEG", quantidade)
-                    .set("CONTROLE", controle)
-                    .set("VLRUNIT", iteVO.asBigDecimal("VLRUNIT"))
-                    .set("VLRTOT", iteVO.asBigDecimal("VLRUNIT").multiply(quantidade))
-                    .set("CODLOCALORIG", iteVO.asBigDecimal("CODLOCALORIG"))
-                    .set("CODVOL", iteVO.asString("CODVOL"))
-                    .set("ATUALESTOQUE", iteVO.asBigDecimal("ATUALESTOQUE"))
-                    .set("RESERVA", iteVO.asString("RESERVA"))
-                    .set("NUTAB", iteVO.asBigDecimal("NUTAB"))
-                    .set("AD_BLOQVALQTDMIN", "S")
-                    .set("AD_CODPARCEST", codparcEst)
-                    .save();
-        } catch(Exception e) {
-            throw new Exception("Erro ao incluir itens de lote: " + e.getMessage());
-        }
-
-
-    }
+    private static BigDecimal insereItem(DynamicVO iteVO, BigDecimal quantidade, String controle, BigDecimal codparcEst) throws Exception {
+    JapeWrapper iteDAO = JapeFactory.dao("ItemNota");
+    
+    try {
+      DynamicVO itVO = iteDAO.create()
+        .set("NUNOTA", iteVO.asBigDecimal("NUNOTA"))
+        .set("CODPROD", iteVO.asBigDecimal("CODPROD"))
+        .set("QTDNEG", quantidade)
+        .set("CONTROLE", controle)
+        .set("VLRUNIT", iteVO.asBigDecimal("VLRUNIT"))
+        .set("VLRTOT", iteVO.asBigDecimal("VLRUNIT").multiply(quantidade))
+        .set("CODLOCALORIG", iteVO.asBigDecimal("CODLOCALORIG"))
+        .set("CODVOL", iteVO.asString("CODVOL"))
+        .set("ATUALESTOQUE", iteVO.asBigDecimal("ATUALESTOQUE"))
+        .set("RESERVA", iteVO.asString("RESERVA"))
+        .set("NUTAB", iteVO.asBigDecimal("NUTAB"))
+        .set("AD_BLOQVALQTDMIN", "S")
+        .set("AD_CODPARCEST", codparcEst)
+        .save();
+      return itVO.asBigDecimal("SEQUENCIA");
+    } catch (Exception e) {
+      throw new Exception("Erro ao incluir itens de lote: " + e.getMessage());
+    } 
+  }
 
 
     public static void recalculaNota(BigDecimal nunota) throws Exception {

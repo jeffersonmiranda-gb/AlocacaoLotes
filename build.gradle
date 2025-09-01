@@ -5,6 +5,7 @@ group = 'br.com.sankhya.dstech'
 def versao = readVersion()
 def versaoFinal = "${project.name}-${versao}"
 def skwVersion = "4.33"
+def jarPath = 'C:/Users/jeffersonfi/Desktop/Documentos/Módulos Java';
 
 repositories {
     mavenCentral()
@@ -71,59 +72,6 @@ sourceSets {
     }
 }
 
-//Daniel - Limpa + coisas
-tasks.clean {
-    delete("jbossgenerated")
-    println("jbosgenerated removido")
-    delete("dist")
-    println("dist removido")
-}
-
-tasks.register('Gerar Jar Modelo - btacao', Jar) {
-    group = "daniel"
-    archiveBaseName.set("btacao-${versaoFinal}")
-    destinationDirectory.set(file("dist"))
-    include 'br/com/sankhya/dstech/helper/**'
-    include 'br/com/sankhya/dctm/inventario/botaoacao/**'
-    //destinationDirectory.set(file("$buildDir/outputDir"))
-    from {
-        sourceSets.main.output
-    }
-}
-
-tasks.register('Gerar Jar Modelo - eventos', Jar) {
-    group = "daniel"
-    archiveBaseName.set("eventos-${versaoFinal}")
-    destinationDirectory.set(file("dist"))
-    include 'br/com/sankhya/dstech/inventario/eventos/**'
-    from {
-        sourceSets.main.output
-    }
-    //from('Java/resources') {
-    //    include 'pasta/*.sql'
-    //}
-}
-
-
-tasks.register('incrementVersion') {
-    group = "daniel"
-    doLast {
-        def newVersion = incrementVersion()
-        println "Version incremented to: ${newVersion}"
-    }
-}
-//tasks.register('buildApontamentoServicoJar', Jar) {
-//    group = "daniel"
-//    archiveBaseName.set('apontamentoservico')
-//    from {
-//        sourceSets.main.output
-//    }
-
-//    include 'br/com/sankhya/dstech/apontamentoservico/**'
-//    include 'br/com/sankhya/dstech/helper/**'
-//    include 'br/com/sankhya/dstech/enums/**'
-//    destinationDirectory.set(file("$buildDir/outputDir"))
-//}
 
 // Function to read the version from the properties file
 def readVersion() {
@@ -132,19 +80,20 @@ def readVersion() {
     return properties.getProperty("version")
 }
 
-// Function to increment the version
-def incrementVersion() {
-    def properties = new Properties()
-    def versionFile = file("version.properties")
-    versionFile.withInputStream { properties.load(it) }
 
-    def version = properties.getProperty("version")
-    def (major, minor, patch) = version.tokenize('.')
-    patch = patch.toInteger() + 1
-    def newVersion = "${major}.${minor}.${patch}"
 
-    properties.setProperty("version", newVersion)
-    versionFile.withOutputStream { properties.store(it, null) }
-
-    return newVersion
+tasks.register('Gerar Jar Corte', Jar) {
+    group = "Gerar Jar"
+    archiveBaseName.set("ModuloJavaCorte")
+    
+    from {
+        sourceSets.main.output
+    }
+    include 'br/com/sankhya/truss/corte/**'
+    destinationDirectory = file("$jarPath")
+    
 }
+
+
+
+

@@ -1,0 +1,30 @@
+{
+    "java.dependency.packagePresentation": "hierarchical",
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "editor.codeActionsOnSave": {
+        "source.organizeImports": "explicit"
+    },
+    "oracle.connections": [
+    {
+      "name": "Homologação",
+      "username": "JEFFERSON_MIRANDA",
+      "password": "8zBgnmyCsZw9S9ZZvnIv",
+      "connectionString": "sankhya-development.cxcuwyjfri4j.sa-east-1.rds.amazonaws.com:1521/ORCL",
+      "defaultSchema": "HOMOLOG"
+    },
+     {
+      "name": "Teste",
+      "username": "JEFFERSON_MIRANDA",
+      "password": "8zBgnmyCsZw9S9ZZvnIv",
+      "connectionString": "sankhya-development.cxcuwyjfri4j.sa-east-1.rds.amazonaws.com:1521/ORCL",
+      "defaultSchema": "SANKHYA"
+    },
+    {
+      "name": "Produção",
+      "username": "JEFFERSON_MIRANDA",
+      "password": "8zBgnmyCsZw9S9ZZvnIv",
+      "connectionString": "sankhya-production.cxcuwyjfri4j.sa-east-1.rds.amazonaws.com:1521/ORCL",
+      "defaultSchema": "SANKHYA"
+    }
+  ]
+}

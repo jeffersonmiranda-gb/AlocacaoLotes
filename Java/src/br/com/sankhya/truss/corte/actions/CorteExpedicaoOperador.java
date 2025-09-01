@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
+
 public class CorteExpedicaoOperador {
     private static BigDecimal shelflife = null;
     public void executaCorte(BigDecimal nunota) throws Exception {
@@ -351,5 +352,13 @@ public class CorteExpedicaoOperador {
 
 
 }
+
+
+
+
+
+
+
+
 
 

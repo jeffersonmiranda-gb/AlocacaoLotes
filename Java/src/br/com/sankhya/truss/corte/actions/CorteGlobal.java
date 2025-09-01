@@ -49,7 +49,7 @@ public class CorteGlobal implements AcaoRotinaJava {
 		// TODO Auto-generated method stub
 
 		JapeWrapper cabDAO = JapeFactory.dao(DynamicEntityNames.CABECALHO_NOTA);
-		JapeWrapper parDAO = JapeFactory.dao(DynamicEntityNames.PARCEIRO);
+		JapeWrapper topDAO = JapeFactory.dao(DynamicEntityNames.TIPO_OPERACAO);
 
 
 
@@ -65,16 +65,15 @@ public class CorteGlobal implements AcaoRotinaJava {
 				BigDecimal nunota = (BigDecimal) linha.getCampo("NUNOTA");
 
 				DynamicVO cabVO = cabDAO.findByPK(nunota);
-				DynamicVO parVO = parDAO.findByPK(cabVO.asBigDecimal("CODPARC"));
+				DynamicVO topVO = topDAO.findByPK(cabVO.asBigDecimal("CODTIPOPER"), cabVO.asTimestamp("DHTIPOPER"));
 
-				String localSeparacao = parVO.asString("AD_LOCALSEPARACAO") == null ? "1" : parVO.asString("AD_LOCALSEPARACAO");
-				BigDecimal codemp = cabVO.asBigDecimal("CODEMP");
+				BigDecimal localSeparacao = topVO.asBigDecimal("AD_LOCALSEPARACAO");
 
-				if((codemp.equals(BigDecimal.valueOf(6)) && !localSeparacao.equals("2")) || (codemp.equals(BigDecimal.ONE) && !localSeparacao.equals("1"))){
-					ctx.mostraErro("Local de separação do parceiro incompatível com a empresa do pedido. Verifique cadastro.");
+				if(localSeparacao == null) {
+					throw new Exception("<b>Determine um local de separação na TOP</b>");
 				}
 
-				if ("1".equals(localSeparacao)) {
+				if (BigDecimal.ONE.equals(localSeparacao)) {
 					CorteExpedicaoTruss.executaCorte(nunota);
 				} else {
 					new CorteExpedicaoOperadorQuebraLote().executaCorte(nunota);
@@ -84,7 +83,8 @@ public class CorteGlobal implements AcaoRotinaJava {
 			ctx.setMensagemRetorno("Corte Executado com Sucesso.");
 		} catch(Exception e) {
 			e.printStackTrace();
-			throw new Exception("Erro ao executar a a" + e.getMessage());
+			throw new Exception("Erro ao executar a ação: " + e.getMessage());
 		}
 	}
 }
+

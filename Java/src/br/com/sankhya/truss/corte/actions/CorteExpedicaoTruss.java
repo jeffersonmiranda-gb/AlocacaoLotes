@@ -41,6 +41,7 @@ public class CorteExpedicaoTruss {
             Collection<DynamicVO> itesVO = iteDAO.find("NUNOTA = ?", new Object[] { nunota });
             int qtdItens = itesVO.size();
             int countDel = 0;
+            
             for (DynamicVO iteVO : itesVO) {
                 BigDecimal disponivel = BigDecimal.ZERO;
                 BigDecimal codprod = iteVO.asBigDecimal("CODPROD");
@@ -85,6 +86,7 @@ public class CorteExpedicaoTruss {
                     dwfEntityFacade.saveEntity("ItemNota", (EntityVO)iteVO);
                 }
             }
+
             BigDecimal topCorte = CorteHelper.buscaTopCorte(cabVO, jdbc);
             Timestamp dhTopCorte = null;
             NativeSql sql = new NativeSql(jdbc);
