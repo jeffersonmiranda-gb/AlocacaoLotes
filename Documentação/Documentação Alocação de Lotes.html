@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard de Documentação - Módulo de Indicação de Lotes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with Muted Blue Accent -->
+    <!-- Application Structure Plan: A single-page application with a fixed sidebar for navigation between key sections (Overview, Architecture, Process Flow, DB Objects, Configuration). This structure deconstructs the linear document into thematic, digestible parts. The core interactions are interactive diagrams for Architecture and Process Flow, where clicking a component reveals its detailed information. This is chosen to visually explain the complex relationships and sequences, which is more intuitive for a technical user than reading long text. An accordion/tab system for DB objects prevents information overload. -->
+    <!-- Visualization & Content Choices: Report Info: System component relationships -> Goal: Organize/Relationships -> Viz/Presentation: Interactive Diagram (HTML/CSS divs) -> Interaction: Click component to show details in a side panel -> Justification: Visually maps system dependencies, far superior to a text list for understanding connections. | Report Info: Process Scenarios -> Goal: Show Change/Process -> Viz/Presentation: Interactive Flowcharts (HTML/CSS divs) -> Interaction: Click step to see explanation -> Justification: Clarifies the conditional logic and sequence of events in the two main use cases. | Report Info: SQL Code for DB Objects -> Goal: Organize/Inform -> Viz/Presentation: Accordion UI -> Interaction: Click to expand/collapse code blocks -> Justification: Keeps the UI clean and allows users to focus on one object at a time without overwhelming scrolling. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .nav-link {
+            transition: all 0.2s ease;
+        }
+        .nav-link.active {
+            background-color: #e9ecef;
+            color: #0d6efd;
+            border-right: 3px solid #0d6efd;
+        }
+        .diagram-item {
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            border: 2px solid transparent;
+        }
+        .diagram-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .diagram-item.selected {
+            border-color: #0d6efd;
+            box-shadow: 0 6px 16px rgba(13,110,253,0.3);
+            transform: translateY(-2px);
+        }
+        .flow-step {
+            transition: all 0.2s ease-in-out;
+        }
+        .arrow {
+            position: relative;
+            width: 100%;
+            height: 2px;
+            background-color: #6c757d;
+        }
+        .arrow.down {
+             width: 2px;
+             height: 40px;
+             margin: 0 auto;
+        }
+        .arrow::after {
+            content: '';
+            position: absolute;
+            right: -1px;
+            top: 50%;
+            transform: translateY(-50%) rotate(45deg);
+            width: 10px;
+            height: 10px;
+            border-top: 2px solid #6c757d;
+            border-right: 2px solid #6c757d;
+        }
+         .arrow.down::after {
+            top: auto;
+            bottom: -5px;
+            left: 50%;
+            transform: translateX(-50%) rotate(45deg);
+         }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+        pre {
+           background-color: #282c34;
+           color: #abb2bf;
+           padding: 1rem;
+           border-radius: 8px;
+           overflow-x: auto;
+           font-family: 'Courier New', Courier, monospace;
+        }
+        code.inline-code {
+            background-color: #e9ecef;
+            color: #c7254e;
+            padding: 2px 4px;
+            border-radius: 4px;
+            font-size: 0.9em;
+        }
+        .checklist-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 0.75rem;
+        }
+        .checklist-icon {
+            flex-shrink: 0;
+            width: 1.5rem;
+            height: 1.5rem;
+            margin-right: 0.75rem;
+            color: #0d6efd;
+        }
+    </style>
+</head>
+<body class="flex flex-col md:flex-row h-screen">
+
+    <aside class="w-full md:w-64 bg-white border-r border-gray-200 flex-shrink-0">
+        <div class="p-4 border-b">
+            <h1 class="text-xl font-bold text-gray-800">Módulo de Lotes</h1>
+            <p class="text-sm text-gray-500">Documentação Interativa</p>
+        </div>
+        <nav id="main-nav" class="flex flex-row md:flex-col p-2 space-x-2 md:space-x-0 md:space-y-1">
+            <a href="#visao-geral" class="nav-link active text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Visão Geral</a>
+            <a href="#arquitetura" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Arquitetura</a>
+            <a href="#classes-java" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Classes Java</a>
+            <a href="#fluxo-processo" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Fluxo do Processo</a>
+            <a href="#objetos-banco" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Objetos de Banco</a>
+            <a href="#configuracao" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Configuração</a>
+            <a href="#sustentacao" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Sustentação</a>
+            <a href="#guia-usuario" class="nav-link text-left px-4 py-2.5 rounded-md text-gray-700 hover:bg-gray-100 font-medium">Guia do Usuário</a>
+        </nav>
+    </aside>
+
+    <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
+        
+        <section id="visao-geral" class="content-section active">
+            <h2 class="text-3xl font-bold text-gray-900 mb-4">Visão Geral</h2>
+            <div class="space-y-4 text-gray-700 leading-relaxed max-w-4xl">
+                <p>Este documento detalha a arquitetura e o funcionamento da customização para <strong>Indicação Automática de Lotes</strong> em documentos do sistema Sankhya. O objetivo principal deste desenvolvimento é automatizar a alocação de lotes de estoque aos itens de um pedido, seguindo um conjunto de regras de negócio, e gerenciar o fluxo do documento com base na necessidade de aprovação de limites.</p>
+                <p>O processo foi desenhado para considerar os seguintes critérios:</p>
+                <ul class="list-disc list-inside pl-4 space-y-2 bg-gray-50 p-4 rounded-lg">
+                    <li><strong>Liberação de Limites:</strong> A indicação dos lotes ocorre somente após a aprovação de limites, caso o documento exija.</li>
+                    <li><strong>Validação de Quantidade Mínima:</strong> O sistema pode ser configurado para considerar apenas lotes que atendam a uma quantidade mínima de venda.</li>
+                    <li><strong>Fluxo por Status:</strong> O andamento do processo é controlado através de um campo de status customizado no cabeçalho do documento.</li>
+                </ul>
+                <p>A solução é composta por quatro classes Java que interagem com eventos e regras de negócio da plataforma Sankhya, além de um conjunto de objetos de banco de dados que fornecem os dados e as validações necessárias.</p>
+            </div>
+        </section>
+
+        <section id="arquitetura" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Arquitetura do Sistema</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">Clique em um componente do diagrama para ver seus detalhes. O sistema é composto por Classes Java que contêm a lógica de negócio e Objetos de Banco que fornecem dados e validações.</p>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div id="diagram-container" class="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border">
+                    <div class="relative">
+                         <div class="grid grid-cols-2 gap-x-8 gap-y-12 items-center">
+                            <div id="diagram-regra" class="diagram-item text-center p-4 bg-blue-50 rounded-lg border-2 border-blue-200">
+                                <h4 class="font-bold text-blue-800">RegraConfirmacaoNota.java</h4>
+                                <p class="text-sm text-blue-600">Ponto de Entrada</p>
+                            </div>
+                            <div id="diagram-helper" class="diagram-item text-center p-4 bg-purple-50 rounded-lg border-2 border-purple-200">
+                                <h4 class="font-bold text-purple-800">CorteHelper.java</h4>
+                                <p class="text-sm text-purple-600">Lógica Central</p>
+                            </div>
+                            <div class="flex items-center justify-center col-span-2">
+                                <div class="arrow down"></div>
+                            </div>
+                             <div id="diagram-lib" class="diagram-item text-center p-4 bg-green-50 rounded-lg border-2 border-green-200">
+                                <h4 class="font-bold text-green-800">IndicaLotesLib.java</h4>
+                                <p class="text-sm text-green-600">Evento de Liberação</p>
+                            </div>
+                            <div id="diagram-ite" class="diagram-item text-center p-4 bg-green-50 rounded-lg border-2 border-green-200">
+                                <h4 class="font-bold text-green-800">IndicaLotesIte.java</h4>
+                                <p class="text-sm text-green-600">Evento de Item</p>
+                            </div>
+                            <div class="flex items-center justify-center col-span-2">
+                                <div class="arrow down"></div>
+                            </div>
+                            <div id="diagram-trigger" class="diagram-item text-center p-4 bg-orange-50 rounded-lg border-2 border-orange-200">
+                                <h4 class="font-bold text-orange-800">AD_TRG_TGFITE_VALIDAEST</h4>
+                                <p class="text-sm text-orange-600">Validação de Estoque</p>
+                            </div>
+                             <div id="diagram-function" class="diagram-item text-center p-4 bg-orange-50 rounded-lg border-2 border-orange-200">
+                                <h4 class="font-bold text-orange-800">GET_SALDO_ESTOQUE</h4>
+                                <p class="text-sm text-orange-600">Cálculo de Saldo</p>
+                            </div>
+                             <div class="flex items-center justify-center col-span-2">
+                                <div class="arrow down"></div>
+                            </div>
+                            <div id="diagram-views" class="diagram-item text-center p-4 bg-gray-100 rounded-lg border-2 border-gray-300 col-span-2">
+                                <h4 class="font-bold text-gray-800">Views de Banco (AD_VW_...)</h4>
+                                <p class="text-sm text-gray-600">Fonte de Dados de Estoque</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div id="diagram-details" class="bg-white p-6 rounded-xl shadow-sm border self-start">
+                    <h3 class="font-bold text-xl text-gray-800 mb-3">Detalhes do Componente</h3>
+                    <div id="details-content" class="text-gray-700 space-y-3">
+                        <p class="text-gray-500">Selecione um item no diagrama para ver sua descrição, propósito e principais responsabilidades.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="classes-java" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Análise das Classes Java</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">Aqui detalhamos os principais métodos de cada classe e sua responsabilidade dentro do fluxo.</p>
+            
+             <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded-lg relative mb-6" role="alert">
+                <strong class="font-bold">Código Fonte:</strong>
+                <span class="block sm:inline ml-2">O código fonte completo das classes Java está disponível no repositório do GitHub.</span>
+                <a href="https://github.com/grupoboticario/dea-skw-alocacao-lotes/tree/homologacao" target="_blank" rel="noopener noreferrer" class="font-semibold underline ml-2 hover:text-blue-600">Acessar Repositório</a>
+            </div>
+            
+            <div class="space-y-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-purple-800 mb-3">CorteHelper.java</h3>
+                    <p class="text-gray-600 mb-4">Classe central que contém toda a lógica de negócio. Não é acionada diretamente, mas seus métodos são invocados pelas outras classes.</p>
+                    <div class="space-y-3">
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">indicaLotes(nunota, seqItem)</h4>
+                            <p class="text-gray-700 ml-4"><strong>Principal método do sistema.</strong> Realiza a busca por lotes disponíveis, aplicando regras de `shelfLife`, quantidade mínima e local. Se um lote não for suficiente, ele divide a linha do item original em múltiplas linhas usando os métodos <code class="inline-code">alteraItem()</code> e <code class="inline-code">insereItem()</code>.</p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">recalculaNota(nunota)</h4>
+                            <p class="text-gray-700 ml-4">Após a alocação dos lotes, este método invoca o motor de impostos e totais do Sankhya (<code class="inline-code">ImpostosHelpper</code>) para garantir que o documento seja completamente atualizado.</p>
+                        </div>
+                         <div>
+                            <h4 class="font-semibold text-lg text-gray-800">gravaStatusPed(nunota, statusped)</h4>
+                            <p class="text-gray-700 ml-4">Atualiza o campo customizado <code class="inline-code">AD_STATUSPED</code> na tabela de cabeçalho (<code class="inline-code">TGFCAB</code>) para refletir o estágio atual do documento no fluxo.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-blue-800 mb-3">RegraConfirmacaoNota.java</h3>
+                    <p class="text-gray-600 mb-4">Atua como o orquestrador do fluxo, sendo acionada como uma <strong>Regra de Negócio</strong> na confirmação do documento.</p>
+                     <div class="space-y-3">
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">executa(ContextoRegra ctx)</h4>
+                            <p class="text-gray-700 ml-4">Ponto de entrada principal. Verifica se o documento precisa de aprovação através do método <code class="inline-code">temAprovacao()</code>. Se não precisar, chama <code class="inline-code">CorteHelper.indicaLotes()</code> imediatamente. Caso contrário, apenas atualiza o status para "Aguardando Liberação" e encerra.</p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">temAprovacao(nunota)</h4>
+                            <p class="text-gray-700 ml-4">Realiza uma consulta na tabela <code class="inline-code">TSILIB</code> para verificar se existe um registro de liberação pendente (com <code class="inline-code">DHLIB</code> nulo) para o número único da nota.</p>
+                        </div>
+                    </div>
+                </div>
+
+                 <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-green-800 mb-3">IndicaLotesLib.java</h3>
+                    <p class="text-gray-600 mb-4">Funciona como um <strong>Evento Programável</strong> que "escuta" a tabela de liberação de limites (<code class="inline-code">TSILIB</code>).</p>
+                     <div class="space-y-3">
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">beforeUpdate(PersistenceEvent evt)</h4>
+                            <p class="text-gray-700 ml-4">É disparado no momento em que um registro de liberação é atualizado. A lógica interna (<code class="inline-code">executaEvento</code>) verifica se o campo <code class="inline-code">DHLIB</code> foi preenchido. Se sim e o documento foi aprovado, ele finalmente chama <code class="inline-code">CorteHelper.indicaLotes()</code> para executar a alocação que estava pendente.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-green-800 mb-3">IndicaLotesIte.java</h3>
+                    <p class="text-gray-600 mb-4">Outro <strong>Evento Programável</strong>, que atua na inserção de itens na tabela <code class="inline-code">TGFITE</code> para fornecer feedback em tempo real.</p>
+                     <div class="space-y-3">
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-800">afterInsert(PersistenceEvent event)</h4>
+                            <p class="text-gray-700 ml-4">Acionado após um item ser inserido. Se a TOP do documento estiver configurada para validar quantidade mínima, este método chama <code class="inline-code">CorteHelper.indicaLotes()</code> passando a sequência do item específico, alocando o lote apenas para aquela linha e dando ao usuário uma visão imediata.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <section id="fluxo-processo" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Fluxo do Processo de Confirmação</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">O sistema opera em múltiplos cenários, dependendo da configuração da TOP e da necessidade de aprovação de limites do documento.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="font-semibold text-xl text-center text-gray-800 mb-6">Cenário 1: Sem Liberação de Limite</h3>
+                    <div class="space-y-4 text-center">
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">1. Usuário confirma o documento</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-blue-100 p-3 rounded-md font-medium">2. `RegraConfirmacaoNota` é acionada</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">3. Regra verifica: NÃO há pendência</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-purple-100 p-3 rounded-md font-medium">4. Invoca `CorteHelper.indicaLotes()`</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">5. Lotes são alocados no documento</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-teal-100 p-3 rounded-md font-medium">6. Status do Pedido é atualizado para "20"</div>
+                    </div>
+                </div>
+                 <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="font-semibold text-xl text-center text-gray-800 mb-6">Cenário 2: Com Liberação de Limite</h3>
+                    <div class="space-y-4 text-center">
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">1. Usuário confirma o documento</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-blue-100 p-3 rounded-md font-medium">2. `RegraConfirmacaoNota` é acionada</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-yellow-100 p-3 rounded-md font-medium">3. Regra verifica: HÁ pendência</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-teal-100 p-3 rounded-md">4. Status do Pedido é atualizado para "18" (Aguardando)</div>
+                        <div class="arrow down"></div>
+                         <div class="flow-step bg-gray-100 p-3 rounded-md">5. Aprovador libera o limite</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-green-100 p-3 rounded-md font-medium">6. Evento `IndicaLotesLib` é acionado</div>
+                         <div class="arrow down"></div>
+                         <div class="flow-step bg-purple-100 p-3 rounded-md font-medium">7. Invoca `CorteHelper.indicaLotes()`</div>
+                         <div class="arrow down"></div>
+                         <div class="flow-step bg-teal-100 p-3 rounded-md font-medium">8. Status do Pedido é atualizado para "4"</div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="font-semibold text-xl text-center text-gray-800 mb-6">Cenário 3: Alocação em Tempo Real</h3>
+                    <div class="space-y-4 text-center">
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">1. Usuário insere um item no pedido</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-yellow-100 p-3 rounded-md font-medium">2. Condição: TOP exige Qtd. Mínima</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-green-100 p-3 rounded-md font-medium">3. Evento `IndicaLotesIte` é acionado</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-purple-100 p-3 rounded-md font-medium">4. Invoca `CorteHelper.indicaLotes()` para o item</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-gray-100 p-3 rounded-md">5. Lote é alocado apenas para a linha do item</div>
+                        <div class="arrow down"></div>
+                        <div class="flow-step bg-teal-100 p-3 rounded-md font-medium">6. Usuário vê o lote preenchido imediatamente</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="objetos-banco" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Objetos de Banco de Dados</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">Explore os objetos de banco de dados que dão suporte à customização. Clique em cada item para expandir e ver o detalhamento e o código-fonte.</p>
+            <div id="db-objects-container" class="space-y-3"></div>
+        </section>
+
+        <section id="configuracao" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Configuração no Ambiente Sankhya</h2>
+             <p class="text-gray-600 mb-6 max-w-4xl">Para o correto funcionamento do módulo, as seguintes configurações são necessárias.</p>
+            <div class="space-y-6">
+                <div>
+                    <h3 class="font-bold text-xl text-gray-800 mb-2">1. Regras de Negócio e Eventos</h3>
+                    <ul class="list-disc list-inside text-gray-700 space-y-2 pl-4">
+                        <li>Publicar a classe `RegraConfirmacaoNota.java` no cadastro de Regras de Negócio.</li>
+                        <li>Associar a regra de negócio às TOPs desejadas.</li>
+                        <li>Na tela "TOP x Regra de Negócio", criar um vínculo entre as TOPs e a regra de negócio customizada (cujo código, no contexto, é <strong>5</strong>).</li>
+                        <li>Compilar e registrar `IndicaLotesIte.java` no evento Pós-inserção (`afterInsert`) da tabela `TGFITE`.</li>
+                         <li>Compilar e registrar `IndicaLotesLib.java` no evento Pré-atualização (`beforeUpdate`) da tabela `TSILIB`.</li>
+                    </ul>
+                </div>
+                 <div>
+                    <h3 class="font-bold text-xl text-gray-800 mb-2">2. Campos Customizados</h3>
+                    <ul class="list-disc list-inside text-gray-700 space-y-2 pl-4">
+                        <li><strong>TGFCAB (Cabeçalho da Nota):</strong> `AD_STATUSPED` (Texto, para armazenar os status do fluxo).</li>
+                        <li><strong>TGFTOP (Tipo de Operação):</strong> `AD_VALIDAQTDMIN` (Lista: Sim/Não).</li>
+                    </ul>
+                </div>
+                 <div>
+                    <h3 class="font-bold text-xl text-gray-800 mb-2">3. Views de Banco de Dados</h3>
+                    <p class="text-gray-700">Assegurar que as views utilizadas nas consultas de estoque (ex: `AD_VW_QUEBRALOTE`, `AD_VW_ESTPROPRIO`) estejam criadas e com o desempenho adequado no banco de dados.</p>
+                </div>
+            </div>
+        </section>
+        
+        <section id="sustentacao" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Roteiro de Sustentação</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">Este checklist foi desenvolvido para guiar a equipe de sustentação na análise e resolução de incidentes relacionados à rotina de alocação de lotes.</p>
+
+            <div class="space-y-8">
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-blue-800 mb-4">Nível 1: Análise Funcional e de Dados</h3>
+                    <p class="text-gray-600 mb-4">O objetivo deste nível é identificar se o comportamento reportado é um erro ou uma consequência esperada do processo, com base nas configurações e dados do sistema.</p>
+                    
+                    <div class="checklist-item">
+                        <svg class="checklist-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">1. Validar o Status do Documento</h4>
+                            <p class="text-gray-600">Verifique o campo <code class="inline-code">Status Pedidos</code>. Ele está em "Aguardando Liberação"? Se sim, o comportamento está correto e a alocação de lote só ocorrerá após a aprovação.</p>
+                        </div>
+                    </div>
+                     <div class="checklist-item">
+                        <svg class="checklist-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">2. Verificar a Disponibilidade de Estoque</h4>
+                            <p class="text-gray-600">Utilizando as telas de consulta de estoque do Sankhya, valide se existe saldo disponível para o produto/lote em questão, no local de origem correto, e que atenda aos critérios de validade (<code class="inline-code">Shelf Life</code>) do parceiro.</p>
+                        </div>
+                    </div>
+                     <div class="checklist-item">
+                        <svg class="checklist-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">3. Analisar Configurações da TOP</h4>
+                            <p class="text-gray-600">Confirme se a TOP utilizada no documento está corretamente vinculada à Regra de Negócio nº 5. Verifique também o campo <code class="inline-code">AD_VALIDAQTDMIN</code>, pois ele ativa o evento de alocação em tempo real.</p>
+                        </div>
+                    </div>
+                     <div class="checklist-item">
+                        <svg class="checklist-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">4. Verificar Cadastro do Parceiro/País</h4>
+                            <p class="text-gray-600">O país do parceiro está com a flag "Exige Lote Específico" marcada? Se sim, a automação não será executada e o usuário deve preencher o lote manualmente. Este é um comportamento esperado.</p>
+                        </div>
+                    </div>
+                     <div class="checklist-item">
+                         <svg class="checklist-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">5. Coletar Evidências</h4>
+                            <p class="text-gray-600">Se nenhuma das verificações acima solucionar o problema, documente todas as análises (prints da TOP, do status, do estoque, do parceiro) e escale para o Nível 2.</p>
+                        </div>
+                    </div>
+                </div>
+
+                 <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-red-800 mb-4">Nível 2: Análise Técnica</h3>
+                    <p class="text-gray-600 mb-4">Este nível assume que a análise funcional do N1 não encontrou inconsistências de dados ou configuração, indicando uma possível falha na execução do código.</p>
+                    
+                     <div class="checklist-item">
+                         <svg class="checklist-icon text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">1. Analisar Logs do Servidor</h4>
+                            <p class="text-gray-600">Busque por erros (exceptions) no log do servidor de aplicação no momento em que a operação foi executada. Procure por mensagens originadas nas classes <code class="inline-code">CorteHelper</code>, <code class="inline-code">RegraConfirmacaoNota</code>, etc. Isso geralmente aponta a causa raiz do problema.</p>
+                        </div>
+                    </div>
+                    <div class="checklist-item">
+                        <svg class="checklist-icon text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">2. Executar Views de Estoque Manualmente</h4>
+                            <p class="text-gray-600">Execute as views (<code class="inline-code">AD_VW_ESTOQUEPORPARCEIRO</code>, <code class="inline-code">AD_VW_ESTPROPRIO</code>, etc.) diretamente no banco de dados com os parâmetros do documento em questão (produto, local, empresa). O resultado retornado pela view é o mesmo que o código Java está "enxergando". Há alguma divergência em relação ao esperado?</p>
+                        </div>
+                    </div>
+                    <div class="checklist-item">
+                        <svg class="checklist-icon text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">3. Validar Trigger de Estoque</h4>
+                            <p class="text-gray-600">A trigger <code class="inline-code">AD_TRG_TGFITE_VALIDAEST</code> pode estar impedindo a inserção/atualização de itens. Verifique se a lógica dentro dela, que chama a função <code class="inline-code">GET_SALDO_ESTOQUE</code>, está se comportando como esperado e não bloqueando indevidamente a operação.</p>
+                        </div>
+                    </div>
+                    <div class="checklist-item">
+                        <svg class="checklist-icon text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" /></svg>
+                        <div>
+                            <h4 class="font-semibold text-gray-800">4. Debug do Código Java</h4>
+                            <p class="text-gray-600">Se o problema persistir, será necessário realizar o debug do código Java em um ambiente de desenvolvimento, simulando o cenário reportado. Foque o debug na classe correspondente ao ponto do fluxo onde o erro ocorre (ex: <code class="inline-code">RegraConfirmacaoNota</code> se o erro é na confirmação; <code class="inline-code">IndicaLotesLib</code> se é após a liberação).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="guia-usuario" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-900 mb-2">Guia do Usuário: Entendendo o Fluxo de Alocação de Lotes</h2>
+            <p class="text-gray-600 mb-6 max-w-4xl">Esta seção descreve, de forma objetiva, o funcionamento da rotina de alocação automática de lotes, com foco nos impactos e pontos de atenção para a operação diária.</p>
+            
+            <div class="space-y-8 max-w-4xl">
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">1. Ponto de Início: Confirmação do Documento</h3>
+                    <p class="text-gray-700">O processo de automação é iniciado no momento em que um documento de venda é confirmado. A partir deste ponto, o sistema executa uma verificação para determinar se o documento em questão necessita de aprovação de limites (crédito, financeiro, etc.). Esta verificação é o fator determinante para o fluxo subsequente.</p>
+                </div>
+        
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">2. Análise de Fluxo: Com ou Sem Necessidade de Liberação</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+                        <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+                            <h4 class="font-bold text-lg text-green-800">Cenário A: Processamento Direto (Sem Liberação)</h4>
+                            <p class="text-green-700 mt-2">Se o documento não requer aprovação, o sistema procede imediatamente com a alocação dos lotes. A rotina busca o estoque disponível que atenda aos critérios pré-definidos (como a validade mínima exigida pelo parceiro) e preenche o campo "Lote/Controle" nos itens. O status do documento é atualizado para <strong>"Liberado Atendimento Total" (Status 20)</strong>.</p>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-300">
+                             <h4 class="font-bold text-lg text-yellow-800">Cenário B: Processamento em Pausa (Com Liberação)</h4>
+                            <p class="text-yellow-700 mt-2">Caso o documento necessite de aprovação, o processo de alocação de lotes é interrompido. O status do documento é modificado para <strong>"Aguardando Liberação"</strong>, e nenhum lote é reservado ou alocado. Esta medida previne o bloqueio de estoque para um pedido que pode, eventualmente, não ser aprovado.</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">3. Efetivação Pós-Aprovação</h3>
+                    <p class="text-gray-700">Para os documentos que seguiram o Cenário B, a rotina de alocação é reativada no exato momento em que a liberação de limite é aprovada. A partir da aprovação, o sistema executa a busca e alocação dos lotes e atualiza o status do documento.</p>
+                </div>
+        
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">4. Exceção: Alocação em Tempo Real</h3>
+                    <p class="text-gray-700">Para Tipos de Operação (TOPs) configurados com a exigência de venda por quantidade mínima (múltiplos), a alocação do lote ocorrerá instantaneamente após a inserção do item no documento, antes mesmo da confirmação. Este comportamento visa prover feedback imediato ao usuário sobre a disponibilidade de lotes que atendam à regra de múltiplos.</p>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">5. Exceção Importante: Exigência de Lote Específico por País</h3>
+                    <p class="text-gray-700">Uma regra de negócio crítica se aplica a pedidos cujo parceiro está localizado em um país com a marcação <strong>"Exige Lote Específico"</strong>. Nesses casos, a automação de alocação de lotes é <strong>desativada</strong>.</p>
+                    <p class="mt-2 text-gray-700">O sistema irá impedir a confirmação do documento até que o usuário preencha manualmente o campo de lote para os produtos acabados. Esta medida assegura a conformidade com regulamentações de exportação que demandam a seleção manual e deliberada de um lote específico.</p>
+                </div>
+        
+                <div class="bg-white p-6 rounded-xl shadow-sm border">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-3">Pontos de Atenção para o Usuário</h3>
+                    <ul class="list-disc list-inside text-gray-700 space-y-3 pl-4">
+                        <li><strong>Monitoramento de Status:</strong> O campo <code class="inline-code">Status Pedidos</code> é a principal referência para acompanhar a etapa em que o documento se encontra dentro do fluxo automatizado.</li>
+                        <li><strong>Disponibilidade de Estoque:</strong> A rotina considera apenas o saldo de estoque real e disponível. A não alocação de um lote indica a indisponibilidade de estoque que atenda a todos os critérios da operação.</li>
+                        <li><strong>Critério de Validade:</strong> A verificação da data de validade (<code class="inline-code">Shelf Life</code>), conforme cadastro do parceiro, é um critério mandatório na seleção de lotes realizada pelo sistema.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const navLinks = document.querySelectorAll('#main-nav a');
+            const sections = document.querySelectorAll('.content-section');
+            const diagramItems = document.querySelectorAll('.diagram-item');
+            const detailsContent = document.getElementById('details-content');
+
+            const componentData = {
+                'diagram-regra': {
+                    title: 'RegraConfirmacaoNota.java',
+                    type: 'O Orquestrador do Fluxo',
+                    description: 'Atua como ponto de entrada e tomador de decisões. Como <strong>Regra de Negócio</strong>, é executada na confirmação do documento, analisa se há pendência de liberação de limite e direciona o fluxo: ou chama a alocação de lotes imediatamente, ou adia o processo e atualiza o status para "Aguardando Liberação".'
+                },
+                'diagram-helper': {
+                    title: 'CorteHelper.java',
+                    type: 'O Cérebro da Operação',
+                    description: 'É a classe central que contém toda a inteligência de negócio. Abstrai e centraliza a lógica de alocação de lotes, realizando a busca no banco, aplicando as regras (shelf life, múltiplos) e manipulando os itens do pedido (alterando ou inserindo novas linhas). É invocada pelas outras classes para executar as tarefas complexas.'
+                },
+                 'diagram-lib': {
+                    title: 'IndicaLotesLib.java',
+                    type: 'O Gatilho Pós-Aprovação',
+                    description: 'Como <strong>Evento Programável</strong>, "ouve" a tabela de liberação de limites (`TSILIB`). Quando um pedido é aprovado, este evento é disparado e finalmente chama o `CorteHelper` para executar a alocação de lotes que havia sido adiada pelo Orquestrador.'
+                },
+                'diagram-ite': {
+                    title: 'IndicaLotesIte.java',
+                    type: 'O Assistente em Tempo Real',
+                    description: 'Também um <strong>Evento Programável</strong>, atua na inserção de itens (`TGFITE`). Sob condições específicas (TOP com validação de qtd. mínima), ele aloca o lote para o item recém-inserido, fornecendo feedback imediato ao usuário sem esperar a confirmação total do documento.'
+                },
+                'diagram-trigger': {
+                    title: 'AD_TRG_TGFITE_VALIDAEST',
+                    type: 'Database Trigger',
+                    description: 'Atua como o "guardião do estoque". Disparado antes de qualquer inserção ou atualização de item, ele chama a função `GET_SALDO_ESTOQUE` para verificar a disponibilidade e impede a operação caso o saldo seja insuficiente, retornando uma mensagem de erro clara.'
+                },
+                 'diagram-function': {
+                    title: 'GET_SALDO_ESTOQUE',
+                    type: 'Database Function',
+                    description: 'Centraliza e padroniza o cálculo do saldo de estoque. Recebe parâmetros que definem o cenário da consulta (estoque próprio/terceiro, com/sem lote inativo) e retorna o saldo líquido disponível, sendo a fonte de verdade para a Trigger.'
+                },
+                'diagram-views': {
+                    title: 'Views de Banco de Dados (AD_VW_...)',
+                    type: 'Database Views',
+                    description: 'Conjunto de views que consolidam e calculam diferentes perspectivas do estoque (saldo em terceiros, reservas, estoque próprio líquido, etc.). Elas simplificam as consultas e servem como a fonte primária de dados para a Function e o Helper.'
+                }
+            };
+
+            const dbObjectsData = [
+                {
+                    category: 'Views',
+                    items: [
+                        { name: 'AD_VW_RESERVATERCEIROS', description: 'Calcula o total de estoque reservado que está fisicamente alocado em parceiros terceiros.', code: `SELECT\n    V.CODPROD,\n    V.CONTROLE,\n    V.CODEMP,\n    V.CODLOCAL,\n    SUM(V.RESERVADO) AS RESERVADO,\n    (\n        SELECT\n            MAX(DTVAL)\n        FROM\n            TGFEST\n        WHERE\n            CODPROD = V.CODPROD\n            AND CONTROLE = V.CONTROLE\n    ) AS DTVAL,\n    (\n        SELECT\n            MAX(NVL(AD_ATIVOLOTE, 'N'))\n        FROM\n            TGFEST\n        WHERE\n            CODPROD = V.CODPROD\n            AND CONTROLE = V.CONTROLE\n    ) AS AD_ATIVOLOTE\nFROM\n    (\n        SELECT\n            ITE.CODPROD,\n            ITE.CONTROLE,\n            ITE.CODEMP,\n            ITE.CODLOCALORIG AS CODLOCAL,\n            SUM(ITE.QTDNEG) AS RESERVADO\n        FROM\n            TGFCAB CAB\n            JOIN TGFITE ITE ON ITE.NUNOTA = CAB.NUNOTA\n            JOIN TGFTOP TPO ON TPO.CODTIPOPER = CAB.CODTIPOPER\n            AND TPO.DHALTER = CAB.DHTIPOPER\n            JOIN TGFPAR PAR ON PAR.CODPARC = CAB.CODPARC\n        WHERE\n            TPO.ATUALEST = 'R'\n            AND TPO.AD_LOCALSEPARACAO = 2\n            AND ITE.RESERVA = 'S'\n            AND ITE.ATUALESTOQUE = 1\n            AND ITE.PENDENTE = 'S'\n        GROUP BY\n            ITE.CODPROD,\n            ITE.CONTROLE,\n            ITE.CODEMP,\n            ITE.CODLOCALORIG\n    ) V\nGROUP BY\n    V.CODPROD,\n    V.CONTROLE,\n    V.CODEMP,\n    V.CODLOCAL` },
+                        { name: 'AD_VW_ESTPROPRIONAOFATURADO', description: 'Apura a quantidade de estoque que está fisicamente em local próprio, mas que é proveniente de uma operação com terceiro e ainda não foi faturada.', code: `SELECT\n    SUM(ite.qtdneg) AS disponivel,\n    0 AS reservado,\n    ite.codprod,\n    (\n        SELECT\n            MAX(dtval)\n        FROM\n            tgfest\n        WHERE\n            codprod = ite.codprod\n            AND controle = ite.controle\n    ) AS dtval,\n    ite.controle,\n    ite.codemp,\n    ite.codlocalorig AS codlocal,\n    0 AS codparc,\n    (\n        SELECT\n            NVL(\n                MAX(e.ad_ativolote),\n                'N'\n            )\n        FROM\n            tgfest e\n        WHERE\n            e.codprod = ite.codprod\n            AND e.controle = ite.controle\n    ) AS ad_ativolote\nFROM\n    tgfite ite\n    JOIN tgfcab cab ON cab.nunota = ite.nunota\n    JOIN tgfcab ped ON ped.nunota = cab.ad_observnota\nWHERE\n    cab.codtipoper = 3455\n    AND cab.statusnota = 'L'\n    AND ped.pendente = 'S'\nGROUP BY\n    ite.codprod,\n    ite.controle,\n    ite.codemp,\n    ite.codlocalorig` },
+                        { name: 'AD_VW_ESTOQUEPORPARCEIRO', description: 'Consolida o saldo de estoque disponível em poder de terceiros.', code: `SELECT\n    SUM(disponivel - reservado) AS estoque,\n    d.codprod,\n    dtval,\n    controle,\n    codemp,\n    codlocal,\n    codparc,\n    ad_ativolote,\n    pro.tipcontest\nFROM\n    (\n        SELECT\n            NVL(\n                SUM(est.estoque),\n                0\n            ) AS disponivel,\n            0 AS reservado,\n            est.codprod,\n            est.dtval,\n            est.controle,\n            est.codemp,\n            est.codlocal,\n            est.codparc,\n            NVL(\n                est.ad_ativolote,\n                'N'\n            ) AS ad_ativolote\n        FROM\n            tgfest est\n            JOIN tgfpro pro ON pro.codprod = est.codprod\n            JOIN ad_terccorteglobal ter ON ter.codparc = est.codparc\n        WHERE\n            ter.sequencia = 2\n            AND (\n                est.controle <> ' '\n                OR pro.tipcontest <> 'L'\n            )\n        GROUP BY\n            est.codprod,\n            est.dtval,\n            est.controle,\n            est.codemp,\n            est.codlocal,\n            est.codparc,\n            est.ad_ativolote\n        UNION\n        ALL\n        SELECT\n            disponivel,\n            reservado,\n            codprod,\n            dtval,\n            controle,\n            codemp,\n            codlocal,\n            codparc,\n            ad_ativolote\n        FROM\n            ad_vw_estproprionaofaturado\n        UNION\n        ALL\n        SELECT\n            0 AS disponivel,\n            reservado,\n            codprod,\n            (\n                SELECT\n                    MAX(dtval)\n                FROM\n                    tgfest e\n                WHERE\n                    e.codprod = est.codprod\n                    AND e.controle = est.controle\n            ) AS dtval,\n            controle,\n            codemp,\n            est.codlocal,\n            0 AS codparc,\n            (\n                SELECT\n                    NVL(\n                        MAX(e.ad_ativolote),\n                        'N'\n                    )\n                FROM\n                    tgfest e\n                WHERE\n                    e.codprod = est.codprod\n                    AND e.controle = est.controle\n            ) AS ad_ativolote\n        FROM\n            ad_vw_reservaterceiros est\n    ) d\n    JOIN tgfpro pro ON pro.codprod = d.codprod\nGROUP BY\n    d.codprod,\n    d.dtval,\n    d.controle,\n    d.codemp,\n    d.codlocal,\n    NVL(\n        pro.ad_qtdminvenda,\n        1\n    ),\n    d.codparc,\n    d.ad_ativolote,\n    pro.tipcontest\nORDER BY\n    dtval` },
+                        { name: 'AD_VW_RESERVAPROPRIOS', description: "Calcula o total de estoque reservado que está fisicamente em local próprio.", code: `SELECT\n    v.codprod,\n    v.controle,\n    v.codemp,\n    v.codlocal,\n    SUM(v.reservado) AS reservado,\n    (\n        SELECT\n            MAX(dtval)\n        FROM\n            tgfest\n        WHERE\n            codprod = v.codprod\n            AND controle = v.controle\n    ) AS dtval,\n    (\n        SELECT\n            NVL(\n                MAX(e.ad_ativolote),\n                'N'\n            )\n        FROM\n            tgfest e\n        WHERE\n            e.codprod = v.codprod\n            AND e.controle = v.controle\n    ) AS ad_ativolote\nFROM\n    (\n        SELECT\n            ite.codprod,\n            ite.controle,\n            ite.codemp,\n            ite.codlocalorig AS codlocal,\n            SUM(ite.qtdneg) AS reservado\n        FROM\n            tgfcab cab\n            JOIN tgfite ite ON ite.nunota = cab.nunota\n            JOIN tgftop tpo ON tpo.codtipoper = cab.CODTIPOPER\n            AND tpo.dhalter = cab.dhtipoper\n            JOIN tgfpar par ON par.codparc = cab.codparc\n        WHERE\n            tpo.atualest = 'R'\n            AND tpo.ad_localseparacao = 1\n            AND ite.reserva = 'S'\n            AND ite.atualestoque = 1\n            AND ite.pendente = 'S'\n        GROUP BY\n            ite.codprod,\n            ite.controle,\n            ite.codemp,\n            ite.codlocalorig\n    ) v\nGROUP BY\n    v.codprod,\n    v.controle,\n    v.codemp,\n    v.codlocal` },
+                        { name: 'AD_VW_ESTPROPRIO', description: 'Consolida o saldo de estoque disponível em local próprio.', code: `SELECT\n    codprod,\n    controle,\n    codemp,\n    codlocal,\n    SUM(estoque - reservado) AS estoque,\n    dtval,\n    ad_qtdminvenda,\n    tipcontest,\n    ad_ativolote\nFROM\n    (\n        SELECT\n            est.codprod,\n            est.controle,\n            est.codemp,\n            est.codlocal,\n            est.estoque,\n            0 AS reservado,\n            est.dtval,\n            PRO.AD_QTDMINVENDA,\n            PRO.TIPCONTEST,\n            est.ad_ativolote\n        FROM\n            tgfest est\n            JOIN tgfpro pro ON pro.codprod = est.codprod\n        WHERE\n            codparc = 0\n        UNION\n        ALL\n        SELECT\n            res.codprod,\n            res.controle,\n            res.codemp,\n            res.codlocal,\n            0 AS estoque,\n            res.reservado,\n            res.dtval,\n            PRO.AD_QTDMINVENDA,\n            PRO.TIPCONTEST,\n            (\n                SELECT\n                    MAX(ad_ativolote)\n                FROM\n                    tgfest e\n                WHERE\n                    e.codprod = res.codprod\n                    AND e.controle = res.controle\n            ) AS ad_ativolote\n        FROM\n            ad_vw_reservaproprios res\n            JOIN tgfpro pro ON pro.codprod = res.codprod\n        UNION\n        ALL\n        SELECT\n            est.codprod,\n            est.controle,\n            est.codemp,\n            est.codlocal,\n            est.disponivel * -1 AS estoque,\n            0 AS reservado,\n            est.dtval,\n            pro.ad_qtdminvenda,\n            pro.tipcontest,\n            est.ad_ativolote\n        FROM\n            ad_vw_estproprionaofaturado est\n            JOIN tgfpro pro ON pro.codprod = est.codprod\n    ) t\nGROUP BY\n    codprod,\n    controle,\n    codemp,\n    codlocal,\n    dtval,\n    ad_qtdminvenda,\n    tipcontest,\n    ad_ativolote` },
+                        { name: 'AD_VW_QUEBRALOTE', description: 'Prepara os dados de estoque para o processo de alocação de lotes.', code: `WITH estoque_disp AS (\n    SELECT\n        codprod,\n        controle,\n        codemp,\n        codlocal,\n        SUM(estoque) AS estoque\n    FROM\n        ad_vw_estoqueporparceiro\n    GROUP BY\n        codprod,\n        controle,\n        codemp,\n        codlocal\n)\nSELECT\n    "NUNOTA",\n    "SEQUENCIA",\n    "CODPROD",\n    "CONTROLE",\n    "ESTOQUE",\n    "ESTOQUEMULTIPLO",\n    "ESTOQUERESTANTE",\n    "QTDNEG",\n    "DTVAL",\n    "CODPARC",\n    "QTD_ACUMULADA",\n    "AD_QTDMINVENDA",\n    "AD_ATIVOLOTE",\n    "TIPCONTEST"\nFROM\n    (\n        SELECT\n            ite.nunota,\n            ite.sequencia,\n            est.codprod,\n            est.controle,\n            estdisp.estoque,\n            least(\n                fn_multiplo_anterior(\n                    estdisp.estoque,\n                    pro.ad_qtdminvenda,\n                    0\n                ),\n                ite.qtdneg\n            ) AS estoquemultiplo,\n            estdisp.estoque - fn_multiplo_anterior(\n                estdisp.estoque,\n                pro.ad_qtdminvenda,\n                0\n            ) AS estoquerestante,\n            ite.qtdneg,\n            est.dtval,\n            est.codparc,\n            SUM(estdisp.estoque) over(\n                PARTITION BY\n                    ite.nunota,\n                    ite.sequencia\n                ORDER BY\n                    terc.ordem,\n                    est.dtval,\n                    est.estoque DESC,\n                    est.controle\n            ) AS qtd_acumulada,\n            pro.ad_qtdminvenda,\n            est.ad_ativolote,\n            est.tipcontest\n        FROM\n            ad_vw_estoqueporparceiro est\n            JOIN estoque_disp estdisp ON estdisp.codprod = est.codprod\n            AND estdisp.controle = est.controle\n            AND estdisp.codlocal = est.codlocal\n            AND estdisp.codemp = est.codemp\n            JOIN tgfite ite ON ite.codprod = est.codprod\n            AND ite.codlocalorig = est.codlocal\n            AND ite.codemp = est.codemp\n            JOIN tgfpro pro ON pro.codprod = est.codprod\n            JOIN ad_terccorteglobal terc ON terc.codparc = est.codparc\n            AND terc.sequencia = 2\n        UNION\n        ALL\n        SELECT\n            ite.nunota,\n            ite.sequencia,\n            est.codprod,\n            est.controle,\n            estdisp.estoque,\n            least(\n                fn_multiplo_anterior(\n                    estdisp.estoque,\n                    pro.ad_qtdminvenda,\n                    0\n                ),\n                ite.qtdneg\n            ) AS estoquemultiplo,\n            estdisp.estoque - fn_multiplo_anterior(\n                estdisp.estoque,\n                pro.ad_qtdminvenda,\n                0\n            ) AS estoquerestante,\n            ite.qtdneg,\n            est.dtval,\n            est.codparc,\n            SUM(estdisp.estoque) over(\n                PARTITION BY\n                    ite.nunota,\n                    ite.sequencia\n                ORDER BY\n                    est.dtval,\n                    est.estoque DESC,\n                    est.controle\n            ) AS qtd_acumulada,\n            pro.ad_qtdminvenda,\n            est.ad_ativolote,\n            est.tipcontest\n        FROM\n            ad_vw_estoqueporparceiro est\n            JOIN estoque_disp estdisp ON estdisp.codprod = est.codprod\n            AND estdisp.controle = est.controle\n            AND estdisp.codlocal = est.codlocal\n            AND estdisp.codemp = est.codemp\n            JOIN tgfite ite ON ite.codprod = est.codprod\n            AND ite.codlocalorig = est.codlocal\n            AND ite.codemp = est.codemp\n            JOIN tgfpro pro ON pro.codprod = est.codprod\n        WHERE\n            est.codparc = 0\n    ) t\nORDER BY\n    t.dtval,\n    t.estoque DESC,\n    t.controle` },
+                    ]
+                },
+                {
+                    category: 'Trigger',
+                    items: [
+                        { name: 'AD_TRG_TGFITE_VALIDAEST', description: 'Valida a disponibilidade de estoque antes da inserção ou atualização de um item em um documento, impedindo a negativação do saldo.', code: `CREATE OR REPLACE TRIGGER AD_TRG_TGFITE_VALIDAEST\nBEFORE INSERT OR UPDATE\nON TGFITE\nREFERENCING NEW AS NEW OLD AS OLD\nFOR EACH ROW\nDECLARE\n    V_NFEAPROVADA    INT;\n    V_TOPEXCECAO     INT;\n    V_ATUALEST       VARCHAR2(1);\n    V_TOPBAIXA       INT;\n    V_TOPRESERVA     INT;\n    V_GRUPOPRODVENDA INT;\n    V_SALDOESTOQUE   NUMBER;\n    V_LOCALSEPARACAO INT;\n    V_AD_STATUSPED   INT;\n    V_VALIDA         INT;\n    V_VENDAOUTLET    INT;\n    V_DTVAL          DATE;\n    V_SHELFLIFE      INT;\n    V_DIF_DIAS       INT;\n     PRAGMA AUTONOMOUS_TRANSACTION;\n\nBEGIN\n\n    IF UPDATING('AD_CALCSERVICO') THEN \n        RETURN;\n    END IF;\n\n    IF UPDATING ('AD_CLASSCORT') THEN \n        RETURN;\n    END IF;\n\n    IF UPDATING THEN\n        SELECT COUNT(1)\n          INTO V_NFEAPROVADA\n          FROM TGFCAB \n         WHERE NUNOTA = :NEW.NUNOTA\n           AND STATUSNFE = 'A';\n\n        IF V_NFEAPROVADA >= 1 THEN \n            RETURN;\n        END IF;\n    END IF;\n\n    IF UPDATING THEN \n\n        SELECT COUNT(1)\n            INTO V_VALIDA\n            FROM TGFCAB \n        WHERE NUNOTA = :NEW.NUNOTA\n            AND TIPMOV IN ('V' ,'D')\n            AND STATUSNOTA  = 'L';\n\n        IF V_VALIDA >=1 THEN \n          RETURN;\n        END IF;\n    END IF;\n\n    SELECT COUNT(1)\n      INTO V_TOPEXCECAO\n      FROM AD_QUALIDADENBLOQUEIA\n     WHERE CODTIPOPER IN (\n            SELECT CODTIPOPER\n              FROM TGFCAB CAB\n             WHERE NUNOTA = :NEW.NUNOTA\n         );\n\n    SELECT COUNT(1)\n      INTO V_TOPBAIXA\n      FROM TGFCAB CAB\n      LEFT JOIN TGFTOP TOP ON TOP.CODTIPOPER = CAB.CODTIPOPER\n                         AND TOP.DHALTER    = CAB.DHTIPOPER\n     WHERE CAB.NUNOTA = :NEW.NUNOTA\n     AND TOP.ATUALEST = 'B';\n\n         SELECT COUNT(1)\n      INTO V_TOPRESERVA\n      FROM TGFCAB CAB\n      LEFT JOIN TGFTOP TOP ON TOP.CODTIPOPER = CAB.CODTIPOPER\n                         AND TOP.DHALTER    = CAB.DHTIPOPER\n     WHERE CAB.NUNOTA = :NEW.NUNOTA\n     AND TOP.ATUALEST = 'R';\n\n    SELECT COUNT(1)\n      INTO V_GRUPOPRODVENDA\n      FROM TGFPRO PRO\n     INNER JOIN TGFGRU GRU ON PRO.CODGRUPOPROD = GRU.CODGRUPOPROD\n     WHERE PRO.CODPROD = :NEW.CODPROD\n       AND GRU.VALEST = 'N';\n\n    SELECT COUNT(1)\n      INTO V_LOCALSEPARACAO \n      FROM TGFTOP \n     WHERE CODTIPOPER = (SELECT CODTIPOPER FROM TGFCAB WHERE NUNOTA = :NEW.NUNOTA)\n        AND DHALTER = (SELECT DHTIPOPER FROM TGFCAB WHERE NUNOTA = :NEW.NUNOTA)\n        AND AD_LOCALSEPARACAO = '2';\n\n        SELECT COUNT(1)\n              INTO V_AD_STATUSPED\n              FROM TGFCAB\n             WHERE NUNOTA = :NEW.NUNOTA\n             AND (\n                (AD_STATUSPED IN (0,1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 23))\n                OR\n                (AD_STATUSPED IS NULL)\n               );\n\n    IF INSERTING AND V_GRUPOPRODVENDA >= 1 AND :NEW.SEQUENCIA >= 1 AND NVL(:NEW.AD_CLASSCORT, 'B') <> 'F' AND V_AD_STATUSPED>=1 THEN\n\n        IF V_TOPBAIXA>= 1 AND V_TOPEXCECAO = 0 THEN\n\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LBSE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LBSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '1 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPBAIXA>= 1 AND V_TOPEXCECAO >= 1  THEN\n\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, NULL, 'LBCE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, NULL, 'LBCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '2 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO = 0 AND V_LOCALSEPARACAO = 0 THEN\n\n\n          IF  :NEW.CONTROLE LIKE ' '  THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LRSE',:NEW.QTDNEG);\n            ELSIF  :NEW.CONTROLE NOT LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LRSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '3 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO >= 1 AND V_LOCALSEPARACAO = 0  THEN\n\n\n\n            IF :NEW.CONTROLE LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LRCE',:NEW.QTDNEG);\n            ELSIF  :NEW.CONTROLE NOT LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LRCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '4 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO = 0 AND V_LOCALSEPARACAO >= 1  THEN\n\n\n            IF  :NEW.CONTROLE LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'TRSE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'TRSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '5 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO >= 1 AND V_LOCALSEPARACAO >= 1 THEN\n\n\n\n            IF  :NEW.CONTROLE LIKE ' '  THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'TRCE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN\n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'TRCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR (V_SALDOESTOQUE < :NEW.QTDNEG) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '6 Não é possível dar sequência na inclusão do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;    \n        END IF;\n    END IF;\n\n    IF UPDATING AND V_GRUPOPRODVENDA >= 1 AND :NEW.SEQUENCIA >= 1 AND NVL(:NEW.AD_CLASSCORT, 'B') <> 'F' AND V_AD_STATUSPED>=1 THEN \n\n    IF (V_TOPBAIXA>= 1 OR V_TOPRESERVA>=1 ) AND V_VENDAOUTLET = 0 AND :NEW.CONTROLE != ' ' AND V_SHELFLIFE >0 THEN \n\n            SELECT MAX(DTVAL)\n            INTO V_DTVAL\n            FROM TGFEST\n            WHERE CODPROD = :NEW.CODPROD\n            AND CONTROLE = :NEW.CONTROLE\n            AND CODLOCAL = :NEW.CODLOCALORIG\n            AND CODEMP = :NEW.CODEMP;\n\n            V_DIF_DIAS:= TRUNC(V_DTVAL)-TRUNC(SYSDATE);\n\n           IF  V_DIF_DIAS <= V_SHELFLIFE THEN  \n               raise_application_error(-20101,\n                fc_formatahtml(\n                    p_mensagem => 'Atenção: inclusão do produto não permitida.',\n                    p_motivo   => 'O produto ' || :NEW.CODPROD || ' (Controle: ' || :NEW.CONTROLE || ', Validade: ' || V_DTVAL || ') não atende ao shelf life mínimo exigido pelo parceiro.',\n                    p_solucao  => 'Escolha um produto cuja data de validade seja superior a ' || V_SHELFLIFE || ' dias, conforme o shelf life cadastrado para este parceiro.'\n                )\n            ); \n           END IF;      \n        END IF;\n\n        IF V_TOPBAIXA>= 1 AND V_TOPEXCECAO = 0  THEN\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LBSE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LBSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0) OR (V_SALDOESTOQUE-:NEW.QTDNEG<0)  AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE) THEN\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '7 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPBAIXA>= 1 AND V_TOPEXCECAO >= 1 THEN        \n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LBCE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LBCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0) OR (V_SALDOESTOQUE-:NEW.QTDNEG<0)  AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE) THEN   \n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '8 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO = 0 AND V_LOCALSEPARACAO = 0 THEN\n\n\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LRSE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LRSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0)  AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE)  THEN   \n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '9 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO >= 1 AND V_LOCALSEPARACAO = 0  THEN   \n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'LRCE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'LRCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0) AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE)  THEN   \n\n            V_SALDOESTOQUE := V_SALDOESTOQUE+:OLD.QTDNEG;\n\n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '10 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO = 0 AND V_LOCALSEPARACAO >= 1 THEN\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'TRSE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'TRSE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0)  AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE)  THEN   \n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '11 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n\n        ELSIF V_TOPRESERVA>=1 AND V_TOPEXCECAO >= 1 AND V_LOCALSEPARACAO >= 1 THEN\n            IF :NEW.CONTROLE LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, ' ', :NEW.CODEMP, 0, 'S', 'TRCE',:NEW.QTDNEG);\n            ELSIF :NEW.CONTROLE NOT LIKE ' ' THEN \n                V_SALDOESTOQUE := get_saldo_estoque(:NEW.CODPROD, :NEW.CODLOCALORIG, :NEW.CONTROLE, :NEW.CODEMP, 0, 'S', 'TRCE',:NEW.QTDNEG);\n            END IF;\n\n            IF (V_SALDOESTOQUE < 0) OR ((V_SALDOESTOQUE + :OLD.QTDNEG) - :NEW.QTDNEG < 0)  AND (:NEW.QTDNEG != :OLD.QTDNEG OR :NEW.CODLOCALORIG != :OLD.CODLOCALORIG OR :NEW.CONTROLE != :OLD.CONTROLE)  THEN   \n                raise_application_error(-20101,\n                    fc_formatahtml(\n                        p_mensagem => '12 Não é possível dar sequência na atualização do item',\n                        p_motivo   => 'O produto '||:NEW.CODPROD||' Controle: '||:NEW.CONTROLE||' Não possuí quantidade suficiente para esta operação no local ' || :NEW.CODLOCALORIG,\n                        p_solucao  => 'Existem '||V_SALDOESTOQUE||' unidades disponíveis em estoque e a nota tenta baixar '||:NEW.QTDNEG||'. Procurar pelo responsável da gestão de estoque. <b>Verifique se o estoque se encontra ativo.</b>'\n                    )\n                );\n            END IF;\n        END IF;\n    END IF;\n\nEND;` },
+                    ]
+                },
+                 {
+                    category: 'Function',
+                    items: [
+                        { name: 'GET_SALDO_ESTOQUE', description: 'Centraliza o cálculo de saldo de estoque, servindo como um motor de consulta para a trigger AD_TRG_TGFITE_VALIDAEST.', code: `CREATE OR REPLACE FUNCTION get_saldo_estoque(\n    p_codprod     IN NUMBER,\n    p_codlocal    IN NUMBER,\n    p_controle    IN VARCHAR2,\n    p_codemp      IN NUMBER,\n    p_codparc     IN NUMBER,\n    p_ativo_lote  IN VARCHAR2,\n    p_tipo_saldo  IN VARCHAR2,\n    p_qtdneg      IN NUMBER\n) RETURN NUMBER IS\n    v_saldo NUMBER;\n    v_reservado NUMBER;\n    V_TOTAL_DISPONIVEL NUMBER; \n    V_RESERVADO_TERCEIRO NUMBER;\n    V_DISPONIVEL_TERCEIRO NUMBER;\n\nBEGIN\n    IF p_tipo_saldo = 'LBSE' THEN\n        BEGIN\n            SELECT NVL(SUM(ESTOQUE-RESERVADO), -1)\n              INTO v_saldo\n              FROM TGFEST\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CONTROLE = p_controle\n               AND CODEMP = p_codemp\n               AND CODPARC = p_codparc\n               AND NVL(AD_ATIVOLOTE, 'N') = p_ativo_lote;\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n    IF p_tipo_saldo = 'LBCE' THEN\n        BEGIN\n            SELECT NVL(SUM(ESTOQUE-RESERVADO), -1)\n              INTO v_saldo\n              FROM TGFEST\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CONTROLE = p_controle\n               AND CODEMP = p_codemp\n               AND CODPARC = p_codparc;\n\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n    IF p_tipo_saldo = 'LRSE' THEN\n        BEGIN\n\n        IF p_controle LIKE ' ' THEN \n\n            SELECT NVL(SUM(ESTOQUE), -1)\n              INTO v_saldo\n              FROM AD_VW_ESTPROPRIO\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CODEMP = p_codemp\n               AND NVL(AD_ATIVOLOTE,'N') = 'S'; \n\n        ELSIF p_controle NOT LIKE ' ' THEN\n\n            SELECT NVL(SUM(ESTOQUE), -1)\n              INTO v_saldo\n              FROM AD_VW_ESTPROPRIO\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CONTROLE = p_controle\n               AND CODEMP = p_codemp\n               AND NVL(AD_ATIVOLOTE,'N') = 'S';   \n\n            END IF;\n\n\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n    IF p_tipo_saldo = 'LRCE' THEN\n        BEGIN\n\n        IF p_controle LIKE ' ' THEN \n\n            SELECT NVL(SUM(ESTOQUE), -1)\n              INTO v_saldo\n              FROM AD_VW_ESTPROPRIO\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CODEMP = p_codemp;\n\n        ELSIF p_controle NOT LIKE ' ' THEN\n\n            SELECT NVL(SUM(ESTOQUE), -1)\n              INTO v_saldo\n              FROM AD_VW_ESTPROPRIO\n             WHERE CODPROD = p_codprod\n               AND CODLOCAL = p_codlocal\n               AND CONTROLE = p_controle\n               AND CODEMP = p_codemp;   \n        END IF;\n\n\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n    IF p_tipo_saldo = 'TRSE' THEN\n          BEGIN\n        IF p_controle LIKE ' ' THEN \n\n        SELECT nvl(SUM(ESTOQUE),-1)\n        INTO V_SALDO\n        FROM AD_VW_ESTOQUEPORPARCEIRO \n        WHERE CODPROD = p_codprod \n        AND CODEMP = p_codemp \n        AND CODLOCAL = P_codlocal\n        AND NVL(AD_ATIVOLOTE,'N') = 'S';\n\n\n                ELSIF p_controle NOT LIKE ' ' THEN \n\n        SELECT nvl(SUM(ESTOQUE),-1)\n        INTO V_SALDO\n        FROM AD_VW_ESTOQUEPORPARCEIRO \n        WHERE CODPROD = p_codprod \n        AND CODEMP = p_codemp \n        AND CODLOCAL = P_codlocal\n        AND NVL(AD_ATIVOLOTE,'N') = 'S'\n        AND CONTROLE = p_controle;\n\n\n                  END IF;\n\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n\n    IF p_tipo_saldo = 'TRCE' THEN\n        BEGIN\n\n         IF p_controle LIKE ' ' THEN \n\n        SELECT nvl(SUM(ESTOQUE),-1)\n        INTO V_SALDO\n        FROM AD_VW_ESTOQUEPORPARCEIRO \n        WHERE CODPROD = p_codprod \n        AND CODEMP = p_codemp \n        AND CODLOCAL = P_codlocal;\n\n\n\n                ELSIF  p_controle NOT LIKE ' ' THEN \n\n\n                SELECT nvl(SUM(ESTOQUE),-1)\n                INTO V_SALDO\n                FROM AD_VW_ESTOQUEPORPARCEIRO \n                WHERE CODPROD = p_codprod \n                AND CODEMP = p_codemp \n                AND CODLOCAL = P_codlocal\n                AND CONTROLE = p_controle;\n\n\n                END IF;\n\n            RETURN v_saldo;\n        EXCEPTION\n            WHEN NO_DATA_FOUND THEN\n                RETURN -1;\n        END;\n    END IF;\n\n\n\n\n    RETURN NULL;\nEXCEPTION\n    WHEN NO_DATA_FOUND THEN\n        RETURN -1;\nEND;` },
+                    ]
+                }
+            ];
+
+            function switchTab(hash) {
+                navLinks.forEach(link => {
+                    link.classList.toggle('active', link.getAttribute('href') === hash);
+                });
+                sections.forEach(section => {
+                    section.classList.toggle('active', '#' + section.id === hash);
+                });
+            }
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const hash = link.getAttribute('href');
+                    switchTab(hash);
+                     window.location.hash = hash;
+                });
+            });
+
+            diagramItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    diagramItems.forEach(i => i.classList.remove('selected'));
+                    item.classList.add('selected');
+                    const data = componentData[item.id];
+                    if (data) {
+                        detailsContent.innerHTML = `
+                            <h4 class="font-bold text-lg text-gray-900">${data.title}</h4>
+                            <p class="text-sm font-semibold text-blue-600 bg-blue-100 inline-block px-2 py-1 rounded-full">${data.type}</p>
+                            <p class="mt-2 text-gray-600">${data.description}</p>
+                        `;
+                    }
+                });
+            });
+
+            function setupAccordions() {
+                const dbContainer = document.getElementById('db-objects-container');
+                dbContainer.innerHTML = dbObjectsData.map(category => `
+                    <div class="bg-white rounded-lg border border-gray-200">
+                        <h3 class="text-xl font-bold p-4 text-gray-800">${category.category}</h3>
+                        <div class="border-t border-gray-200">
+                            ${category.items.map(item => `
+                                <div class="accordion-item border-b border-gray-200 last:border-b-0">
+                                    <button class="accordion-header w-full text-left p-4 flex justify-between items-center hover:bg-gray-50 transition-colors">
+                                        <span class="font-semibold text-gray-700">${item.name}</span>
+                                        <svg class="w-5 h-5 transform transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                    </button>
+                                    <div class="accordion-content px-4 pb-4">
+                                        <p class="text-gray-600 mb-4">${item.description}</p>
+                                        <pre><code class="language-sql">${item.code.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code></pre>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `).join('');
+
+                document.querySelectorAll('.accordion-header').forEach(button => {
+                    button.addEventListener('click', () => {
+                        const content = button.nextElementSibling;
+                        const icon = button.querySelector('svg');
+                        
+                        button.parentElement.classList.toggle('open');
+                        
+                        if (content.style.maxHeight) {
+                            content.style.maxHeight = null;
+                            icon.style.transform = 'rotate(0deg)';
+                        } else {
+                            content.style.maxHeight = content.scrollHeight + "px";
+                            icon.style.transform = 'rotate(180deg)';
+                        }
+                    });
+                });
+            }
+
+            setupAccordions();
+            const initialHash = window.location.hash || '#visao-geral';
+            switchTab(initialHash);
+        });
+    </script>
+</body>
+</html>
+
