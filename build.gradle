@@ -6,6 +6,7 @@ def versao = readVersion()
 def versaoFinal = "${project.name}-${versao}"
 def skwVersion = "4.33"
 def jarPath = 'C:/Users/jeffersonfi/Desktop/Documentos/Módulos Java';
+def branchName = 'homologacao';
 
 repositories {
     mavenCentral()
@@ -92,6 +93,32 @@ tasks.register('Gerar Jar Corte', Jar) {
     include 'br/com/sankhya/truss/corte/**'
     destinationDirectory = file("$jarPath")
     
+}
+
+task gitPush(type: Exec) {
+    // Define o grupo e a descrição para a tarefa ser listada em `./gradlew tasks`
+    group = "Git"
+    description = "Executa 'git add', 'commit' e 'push' para uma branch específica."
+
+    // Garante que os comandos serão executados no diretório raiz do projeto
+    workingDir project.rootDir
+
+    // Define a linha de comando a ser executada
+    // Usamos 'sh -c' para encadear os comandos de forma segura
+    commandLine 'sh', '-c', """
+        git add . && \
+        git commit -m "${getCommitMessage()}" && \
+        git push origin $branchName
+    """
+
+    // Opcional: Se não houver nada para commitar, o comando 'git commit' falhará.
+    // Descomente a linha abaixo para que a tarefa não pare o build nesse caso.
+    // ignoreExitValue true
+}
+
+def getCommitMessage() {
+    // Verifica se a propriedade 'msg' foi passada via -Pmsg="<mensagem>"
+    return project.hasProperty('msg') ? project.property('msg') : 'Commit automático via Gradle'
 }
 
 

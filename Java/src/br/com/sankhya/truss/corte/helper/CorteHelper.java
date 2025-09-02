@@ -152,7 +152,7 @@ public class CorteHelper {
 			DynamicVO qualNBloqVO = qualNBloqDAO.findOne("CODTIPOPER = ?", cabVO.asBigDecimal("CODTIPOPER"));
 
 			if ("N".equals(vendaOutlet) && shelfLife == null) {
-				throw new RuntimeException("<b>Parceiro não tem shelflife cadastrado. Procure a área responsável.</b>");
+				throw new RuntimeException("<b>Parceiro não tem shelflife cadastrado!! Procure a área responsável.</b>");
 			}
 
 			cabDAO.prepareToUpdate(cabVO)
@@ -294,7 +294,7 @@ public class CorteHelper {
 		}
 
 	}
-
+	
 	public static void limpaVazios(BigDecimal nunota) throws Exception {
 		JapeWrapper iteDAO = JapeFactory.dao(DynamicEntityNames.ITEM_NOTA);
 		Collection<DynamicVO> itesVO = iteDAO.find("NUNOTA = ? AND CONTROLE = ' '", nunota);

@@ -3,6 +3,8 @@ package br.com.sankhya.truss.corte.regras;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 
+import com.sankhya.util.TimeUtils;
+
 import br.com.sankhya.extensions.regrasnegocio.ContextoRegra;
 import br.com.sankhya.extensions.regrasnegocio.RegraNegocioJava;
 import br.com.sankhya.jape.dao.JdbcWrapper;
@@ -30,6 +32,7 @@ public class RegraConfirmacaoNota implements RegraNegocioJava {
             DynamicVO parVO = parDAO.findByPK(cabVO.asBigDecimal("CODPARC"));
 
             BigDecimal codparc = parVO.asBigDecimal("CODPARC");
+            BigDecimal codemp = parVO.asBigDecimal("CODEMP");
             BigDecimal separaTerceiros = topVO.asBigDecimal("AD_LOCALSEPARACAO");
             separaTerceiros = separaTerceiros == null ? BigDecimal.ONE : separaTerceiros;
             boolean temAprovacao = temAprovacao(nunota);
@@ -37,15 +40,27 @@ public class RegraConfirmacaoNota implements RegraNegocioJava {
             boolean temControleNaoPreenchido = temControleNaoPreenchido(nunota);
 
             if (exigeLote && temControleNaoPreenchido) {
-                throw new Exception("O país do parceiro exige lote específico. Faça o preenchimento do lote dos produtos acabados.");
+                throw new Exception(
+                        "O país do parceiro exige lote específico. Faça o preenchimento do lote dos produtos acabados.");
             }
 
             if (temAprovacao) {
                 gravaStatusPed(nunota, "18");
             } else {
                 CorteHelper.indicaLotes(nunota, BigDecimal.ZERO);
-                gravaStatusPed(nunota, "20");
-
+                if (BigDecimal.valueOf(15).equals(codemp)) {
+                    if (aprovaAutomatico(cabVO.asBigDecimal("CODTIPOPER")) && "A".equals(parVO.asString("AD_REGRAANALISECRED"))) {
+                        gravaStatusPed(nunota, "4");
+                        cabDAO.prepareToUpdateByPK(nunota)
+                        .set("AD_DHAPROVACAO", TimeUtils.getNow())
+                        .set("AD_DTLIBEXP", TimeUtils.getNow())
+                        .update();
+                    } else {
+                        gravaStatusPed(nunota, "18");
+                    }
+                } else {
+                    gravaStatusPed(nunota, "20");
+                }
             }
 
             ctx.setSucesso(true);
@@ -57,6 +72,14 @@ public class RegraConfirmacaoNota implements RegraNegocioJava {
             ctx.setCodUsuLib(0);
             throw new Exception("Erro na regra de negócio: " + e.getMessage());
         }
+
+    }
+
+    private static boolean aprovaAutomatico(BigDecimal codtipoper) throws Exception {
+        JapeWrapper paramtopDAO = JapeFactory.dao("AD_CENTRALPARAMTOP");
+        DynamicVO paramtopVO = paramtopDAO.findOne("AD_CENTRALPARAMTOP = ? AND CODTIPOPER = 'S'", codtipoper);
+
+        return paramtopVO != null;
 
     }
 
